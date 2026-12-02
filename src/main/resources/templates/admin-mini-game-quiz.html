@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Викторина — вопросы</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<div class="container">
+
+    <h1>Викторина: <span th:text="${miniGame.title}">Игра</span></h1>
+    <p class="subtitle">Вопросы для викторины. Темы: флаги, столицы, тексты.</p>
+
+    <div th:if="${quizError != null}" class="admin-alert admin-alert--error">
+        <span th:switch="${quizError}">
+            <span th:case="'required'">⚠️ Вопрос и правильный ответ обязательны</span>
+            <span th:case="'duplicate'">⚠️ Такой вопрос уже есть</span>
+            <span th:case="'file-empty'">⚠️ Файл пустой</span>
+            <span th:case="'file-too-big'">⚠️ Файл больше 5 МБ</span>
+            <span th:case="'parse-error'">⚠️ Не удалось разобрать CSV</span>
+            <span th:case="*">⚠️ Ошибка</span>
+        </span>
+    </div>
+    <div th:if="${quizSuccess != null}" class="admin-alert admin-alert--success">
+        <span th:switch="${quizSuccess}">
+            <span th:case="'added'">✓ Вопрос добавлен</span>
+            <span th:case="'edited'">✓ Вопрос обновлён</span>
+            <span th:case="'deleted'">✓ Вопрос удалён</span>
+            <span th:case="'imported'">✓ Импортировано: <span th:text="${param.importedCount}">0</span></span>
+            <span th:case="*">✓ Готово</span>
+        </span>
+    </div>
+
+    <div th:if="${importErrors != null}" class="admin-alert admin-alert--error">
+        <strong>Ошибки импорта:</strong>
+        <ul>
+            <li th:each="e : ${importErrors}" th:text="${e}">Ошибка</li>
+        </ul>
+    </div>
+
+    <!-- Статистика по темам -->
+    <div class="advent-admin-stats">
+        <div class="advent-admin-stat" th:each="t : ${topics}">
+            <span class="advent-admin-stat-icon" th:text="${t.label.substring(0,2)}">🚩</span>
+            <div>
+                <div class="advent-admin-stat-label" th:text="${t.label}">Флаги</div>
+                <div class="advent-admin-stat-value">
+                    <span th:text="${topicCounts.get(t)}">0</span> вопросов
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Фильтр по теме -->
+    <div class="advent-admin-filter">
+        <label for="topicFilter">Фильтр по теме:</label>
+        <select id="topicFilter"
+                onchange="location.href='/admin/mini-game/' + this.dataset.gameId + '/quiz?topic=' + this.value"
+                th:attr="data-game-id=${miniGame.id}">
+            <option value="">Все темы</option>
+            <option th:each="t : ${topics}"
+                    th:value="${t.name()}"
+                    th:text="${t.label}"
+                    th:selected="${selectedTopic == t}">Флаги</option>
+        </select>
+    </div>
+
+    <!-- Добавление вопроса -->
+    <details class="admin-section-toggle" data-section="quiz-add" open>
+        <summary class="admin-section-toggle__header">
+            <span class="admin-section-toggle__icon">➕</span>
+            <span class="admin-section-toggle__title">Добавить вопрос</span>
+            <span class="admin-section-toggle__arrow">▼</span>
+        </summary>
+        <div class="admin-section-toggle__body">
+
+            <form th:action="@{'/admin/mini-game/' + ${miniGame.id} + '/quiz/add'}"
+                  method="post"
+                  enctype="multipart/form-data">
+
+                <label>Тема *</label>
+                <select name="topic" required>
+                    <option th:each="t : ${topics}"
+                            th:value="${t.name()}"
+                            th:text="${t.label}">Флаги</option>
+                </select>
+
+                <label>Вопрос *</label>
+                <textarea name="questionText" rows="3" required></textarea>
+
+                <label>Правильный ответ *</label>
+                <input type="text" name="correctAnswer" required>
+
+                <label>Неправильный ответ 1</label>
+                <input type="text" name="wrong1">
+
+                <label>Неправильный ответ 2</label>
+                <input type="text" name="wrong2">
+
+                <label>Неправильный ответ 3</label>
+                <input type="text" name="wrong3">
+
+                <label>🖼️ URL картинки (опционально)</label>
+                <input type="url" name="imageUrl" placeholder="https://...">
+
+                <label>📁 ИЛИ загрузите картинку</label>
+                <input type="file" name="image" accept="image/jpeg,image/png,image/webp">
+
+                <label>💡 Пояснение (опционально)</label>
+                <textarea name="explanation" rows="2"></textarea>
+
+                <button type="submit" class="button">➕ Добавить</button>
+            </form>
+
+        </div>
+    </details>
+
+    <!-- Импорт CSV -->
+    <details class="admin-section-toggle" data-section="quiz-import">
+        <summary class="admin-section-toggle__header">
+            <span class="admin-section-toggle__icon">📥</span>
+            <span class="admin-section-toggle__title">Импорт из CSV</span>
+            <span class="admin-section-toggle__arrow">▼</span>
+        </summary>
+        <div class="admin-section-toggle__body">
+            <p>
+                <a th:href="@{'/admin/mini-game/' + ${miniGame.id} + '/quiz/template'}"
+                   class="button secondary-button">
+                    ⬇️ Скачать шаблон CSV
+                </a>
+            </p>
+
+            <form th:action="@{'/admin/mini-game/' + ${miniGame.id} + '/quiz/import'}"
+                  method="post"
+                  enctype="multipart/form-data">
+
+                <input type="file" name="file" accept=".csv,text/csv" required>
+
+                <label class="admin-checkbox">
+                    <input type="checkbox" name="mode" value="replace">
+                    Заменить все существующие вопросы
+                </label>
+
+                <button type="submit" class="button">⬆️ Загрузить</button>
+            </form>
+
+            <p class="admin-subtitle">
+                Разделитель — <code>;</code>, кодировка UTF-8.
+                Колонки: <code>topic;question;correct;wrong1;wrong2;wrong3;imageUrl;explanation</code>.
+                <br>Темы: <code>FLAGS</code>, <code>CAPITALS</code>, <code>TEXTS</code>.
+            </p>
+        </div>
+    </details>
+
+    <!-- Список вопросов -->
+    <div class="mini-games-list">
+        <div class="mini-game-card" th:each="q : ${questions}">
+
+            <div class="mini-game-card-header">
+                <div class="mini-game-info">
+                    <div class="mini-game-title">
+                        <strong th:text="${q.questionText}">Вопрос</strong>
+                    </div>
+                    <div class="mini-game-meta">
+                        <span th:text="${q.topic.label}">Тема</span>
+                        <span>·</span>
+                        <span th:text="${q.active ? '🟢 Активен' : '⚪ Выключен'}">Активен</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="mini-game-description">
+                <div><b>Правильно:</b> <span th:text="${q.correctAnswer}">—</span></div>
+                <div th:if="${q.wrong1 != null}"><b>Неверно:</b> <span th:text="${q.wrong1}">—</span>,
+                    <span th:text="${q.wrong2}">—</span>, <span th:text="${q.wrong3}">—</span></div>
+                <div th:if="${q.explanation != null}"><b>Пояснение:</b> <span th:text="${q.explanation}">—</span></div>
+                <img th:if="${q.imageFile != null}"
+                     th:src="@{'/files/quiz/' + ${q.imageFile}}"
+                     alt="" style="max-width: 200px; border-radius: 12px; margin: 8px 0;">
+                <img th:if="${q.imageUrl != null}"
+                     th:src="${q.imageUrl}"
+                     alt="" style="max-width: 200px; border-radius: 12px; margin: 8px 0;">
+            </div>
+
+            <div class="mini-game-actions">
+                <button type="button" class="mini-game-edit-button"
+                        th:onclick="'toggleQuizEdit(' + ${q.id} + ')'">
+                    ✏️ Редактировать
+                </button>
+                <form th:action="@{'/admin/mini-game/quiz/' + ${q.id} + '/delete'}" method="post">
+                    <button type="submit" class="mini-game-delete-button"
+                            onclick="return confirm('Удалить вопрос?');">🗑️ Удалить</button>
+                </form>
+            </div>
+
+            <form th:id="'quiz-edit-' + ${q.id}"
+                  class="mini-game-edit-form"
+                  th:action="@{'/admin/mini-game/quiz/' + ${q.id} + '/edit'}"
+                  method="post" enctype="multipart/form-data"
+                  style="display: none;">
+
+                <label>Тема</label>
+                <select name="topic">
+                    <option th:each="t : ${topics}"
+                            th:value="${t.name()}" th:text="${t.label}"
+                            th:selected="${q.topic == t}">Флаги</option>
+                </select>
+
+                <label>Вопрос</label>
+                <textarea name="questionText" required th:text="${q.questionText}"></textarea>
+
+                <label>Правильный ответ</label>
+                <input type="text" name="correctAnswer" th:value="${q.correctAnswer}" required>
+
+                <label>Неправильный 1</label>
+                <input type="text" name="wrong1" th:value="${q.wrong1}">
+                <label>Неправильный 2</label>
+                <input type="text" name="wrong2" th:value="${q.wrong2}">
+                <label>Неправильный 3</label>
+                <input type="text" name="wrong3" th:value="${q.wrong3}">
+
+                <label>URL картинки</label>
+                <input type="url" name="imageUrl" th:value="${q.imageUrl}">
+
+                <label>ИЛИ новая картинка</label>
+                <input type="file" name="image" accept="image/jpeg,image/png,image/webp">
+
+                <label>Пояснение</label>
+                <textarea name="explanation" th:text="${q.explanation}"></textarea>
+
+                <label class="admin-checkbox">
+                    <input type="checkbox" name="active" value="true" th:checked="${q.active}">
+                    🟢 Вопрос активен
+                </label>
+
+                <div class="admin-edit-actions">
+                    <button type="submit" class="button">💾 Сохранить</button>
+                    <button type="button" class="button secondary-button"
+                            th:onclick="'toggleQuizEdit(' + ${q.id} + ')'">Отмена</button>
+                </div>
+            </form>
+        </div>
+
+        <p th:if="${#lists.isEmpty(questions)}" class="empty-message">
+            Пока нет вопросов. Добавьте первый или загрузите CSV!
+        </p>
+    </div>
+
+    <a class="back-button" th:href="@{/admin}">← Назад в админку</a>
+</div>
+
+<script>
+    function toggleQuizEdit(id) {
+        const form = document.getElementById('quiz-edit-' + id);
+        if (!form) return;
+        form.style.display = (form.style.display === 'none' || form.style.display === '')
+            ? 'block' : 'none';
+    }
+</script>
+</body>
+</html>

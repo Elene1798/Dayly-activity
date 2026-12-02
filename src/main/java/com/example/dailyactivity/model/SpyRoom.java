@@ -1,12 +1,18 @@
+
 package com.example.dailyactivity.model;
 
 import java.util.List;
+import java.util.Set;
+import java.util.HashSet;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 public class SpyRoom {
 
     private final String roomId;
     private final List<Player> players = new CopyOnWriteArrayList<>();
+
+    // История использованных локаций в этой комнате
+    private final Set<Long> usedLocationIds = new HashSet<>();
 
     private boolean gameStarted = false;
     private long timerEndTime = 0;
@@ -40,6 +46,10 @@ public class SpyRoom {
 
     public List<Player> getPlayers() {
         return players;
+    }
+
+    public Set<Long> getUsedLocationIds() {
+        return usedLocationIds;
     }
 
     public boolean isGameStarted() {

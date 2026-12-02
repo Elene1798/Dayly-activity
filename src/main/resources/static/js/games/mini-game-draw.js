@@ -17,6 +17,9 @@ function initializeDrawGame(game) {
     const guessControls = game.querySelector('[data-draw-guess-controls]');
     const guessInput = game.querySelector('[data-draw-guess-input]');
 
+    const playersEl = game.querySelector('[data-draw-players]');
+    const playerCountEl = game.querySelector('[data-draw-player-count]');
+
     const createButton = game.querySelector('[data-draw-create]');
     const joinButton = game.querySelector('[data-draw-join]');
     const codeInput = game.querySelector('[data-draw-code-input]');
@@ -289,6 +292,42 @@ function initializeDrawGame(game) {
         updatePauseUI();
     }
 
+    function updatePlayersUI(players, playerCount, maxPlayers) {
+        if (!playersEl) return;
+
+        playersEl.innerHTML = '';
+
+        (players || []).forEach(function (player) {
+            const item = document.createElement('div');
+            item.className = 'draw-player-item';
+
+            if (player.isPainter) {
+                item.classList.add('is-painter');
+            }
+
+            const name = document.createElement('span');
+            name.textContent =
+                (player.isPainter ? '🎨 ' : '🕵️ ') +
+                (player.name || 'Игрок');
+
+            const role = document.createElement('small');
+            role.textContent = player.isPainter
+                ? 'Художник'
+                : 'Угадывает';
+
+            item.appendChild(name);
+            item.appendChild(role);
+            playersEl.appendChild(item);
+        });
+
+        if (playerCountEl) {
+            playerCountEl.textContent =
+                (playerCount ?? players.length) +
+                '/' +
+                (maxPlayers ?? 6);
+        }
+    }
+
     // --------------------------------------------------
     // WEBSOCKET CONNECTION
     // --------------------------------------------------
@@ -345,6 +384,7 @@ function initializeDrawGame(game) {
     // --------------------------------------------------
 
     function handlePersonalMessage(data) {
+
         switch (data.type) {
             case 'room_created':
                 isRoomCreator = true;
@@ -364,26 +404,39 @@ function initializeDrawGame(game) {
                 updateRoleUI();
                 break;
 
-            case 'role_changed':
+
+            case 'role_changed': {
+                const previousRole = myRole;
                 myRole = data.role;
 
                 drawing = false;
                 localLastPoint = null;
                 remoteLastPoint = null;
 
-                if (wordText) {
+                if (previousRole !== myRole && wordText) {
                     wordText.textContent = '';
                 }
 
                 updateRoleUI();
+
+                if (wordBanner) {
+                    wordBanner.hidden =
+                        myRole !== 'painter' ||
+                        !wordText ||
+                        !wordText.textContent;
+                }
+
                 break;
+            }
+
 
             case 'word':
-                if (
-                    myRole === 'painter' &&
-                    wordText &&
-                    wordBanner
-                ) {
+                console.log('Получено слово:', data.word);
+                console.log('Роль:', myRole);
+                console.log('wordText:', wordText);
+                console.log('wordBanner:', wordBanner);
+
+                if (myRole === 'painter' && wordText && wordBanner) {
                     wordText.textContent = data.word || '';
                     wordBanner.hidden = false;
                 }
@@ -472,13 +525,23 @@ function initializeDrawGame(game) {
     // --------------------------------------------------
 
     function handleRoomMessage(data) {
+
+        console.log('DRAW ROOM MESSAGE:', data);
+
         switch (data.type) {
             case 'room_state':
-                if (data.painterConnected && data.guesserConnected) {
-                    playStatus.textContent = 'Оба игрока на месте!';
+                updatePlayersUI(
+                    data.players || [],
+                    data.playerCount,
+                    data.maxPlayers || 6
+                );
+
+                if (data.playerCount >= 2) {
+                    playStatus.textContent =
+                        'В комнате ' + data.playerCount + ' игроков. Игра готова!';
                 } else {
                     playStatus.textContent =
-                        'Ожидаем второго игрока...';
+                        'Ожидаем ещё одного игрока...';
                 }
                 break;
 
@@ -564,10 +627,11 @@ function initializeDrawGame(game) {
                 remoteLastPoint = null;
 
                 playStatus.textContent =
-                    '🎉 Угадано! Слово: ' + (data.word || '');
+                    '🎉 ' + (data.winner || 'Игрок') +
+                    ' угадал слово: ' + (data.word || '');
 
                 if (nextButton) {
-                    nextButton.hidden = false;
+                    nextButton.hidden = true;
                     nextButton.disabled = false;
                 }
 
@@ -581,6 +645,8 @@ function initializeDrawGame(game) {
                 drawing = false;
                 clearCanvasLocal();
 
+                updatePlayersUI([], 0, 6);
+
                 playStatus.textContent =
                     'Слово пропущено: ' + (data.word || '');
 
@@ -588,16 +654,19 @@ function initializeDrawGame(game) {
                 break;
 
             case 'player_left':
-                gamePaused = false;
-                stopTimer();
+                if (typeof data.playerCount === 'number') {
+                    playStatus.textContent =
+                        'Игрок вышел. В комнате осталось: ' +
+                        data.playerCount + '/6';
+                } else {
+                    playStatus.textContent = 'Игрок отключился.';
+                }
 
-                drawing = false;
-                localLastPoint = null;
-                remoteLastPoint = null;
-
-                playStatus.textContent = 'Игрок отключился.';
+                // Не останавливаем таймер:
+                // сервер самостоятельно управляет завершением и запуском раундов.
                 updatePauseUI();
                 break;
+
 
             case 'error':
                 playStatus.textContent =
@@ -673,6 +742,8 @@ function initializeDrawGame(game) {
             'Можно создать комнату или присоединиться к другой.';
 
         playStatus.textContent = '';
+
+        updatePlayersUI([], 0, 6);
     }
 
     // --------------------------------------------------
@@ -980,13 +1051,14 @@ function initializeDrawGame(game) {
     // COPY ROOM CODE
     // --------------------------------------------------
 
+    const copyFeedback = game.querySelector('[data-draw-copy-feedback]');
+
     if (copyButton) {
         copyButton.addEventListener('click', async function () {
             const code = roomCodeEl?.textContent?.trim();
 
             if (!code || code === '—') {
-                playStatus.textContent =
-                    'Код комнаты ещё не получен.';
+                playStatus.textContent = 'Код комнаты ещё не получен.';
                 return;
             }
 
@@ -994,35 +1066,35 @@ function initializeDrawGame(game) {
                 if (navigator.clipboard && window.isSecureContext) {
                     await navigator.clipboard.writeText(code);
                 } else {
-                    const temporaryInput =
-                        document.createElement('textarea');
-
+                    const temporaryInput = document.createElement('textarea');
                     temporaryInput.value = code;
                     temporaryInput.style.position = 'fixed';
                     temporaryInput.style.opacity = '0';
-
                     document.body.appendChild(temporaryInput);
                     temporaryInput.select();
-
                     const copied = document.execCommand('copy');
                     temporaryInput.remove();
-
-                    if (!copied) {
-                        throw new Error('Не удалось скопировать код');
-                    }
+                    if (!copied) throw new Error('Не удалось скопировать код');
                 }
 
-                playStatus.textContent =
-                    '✅ Код комнаты скопирован: ' + code;
+                // Показываем красивый фидбек
+                if (copyFeedback) {
+                    copyFeedback.textContent = 'Скопировано!';
+                    copyFeedback.classList.add('is-visible');
+                    setTimeout(() => {
+                        copyFeedback.classList.remove('is-visible');
+                    }, 2000);
+                }
+
+                // Обновляем статус внизу страницы (на всякий случай)
+                playStatus.textContent = '✅ Код комнаты скопирован: ' + code;
+
             } catch (error) {
                 console.error('Ошибка копирования кода:', error);
-
-                playStatus.textContent =
-                    'Не удалось скопировать. Код комнаты: ' + code;
+                playStatus.textContent = 'Не удалось скопировать. Код комнаты: ' + code;
             }
         });
     }
-
     // --------------------------------------------------
     // EXIT ROOM
     // --------------------------------------------------

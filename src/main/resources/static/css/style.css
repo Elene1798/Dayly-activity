@@ -1562,7 +1562,7 @@ form .button {
 
     margin: 15px 0 0;
 
-    color: white;
+    color: black;
     font-size: 23px;
     font-weight: 800;
     text-shadow: 0 3px 10px rgba(0, 0, 0, 0.2);
@@ -12154,4 +12154,1139 @@ body.favorites-page .site-header-link:hover {
     min-height: 46px;
 }
 
+/* =========================================================
+   🏠 ГЛАВНАЯ СТРАНИЦА: ФОН
+   ========================================================= */
 
+body.main-page {
+    /* Путь к картинке (положите файл в static/images/) */
+    background-image: url('/images/indexfon.png');
+
+    /* Растягиваем картинку на весь экран */
+    background-size: cover;
+
+    /* Центрируем */
+    background-position: center center;
+
+    /* Фон не скроллится при прокрутке */
+    background-attachment: fixed;
+
+    /* Запасной цвет на время загрузки */
+    background-color: #e6e2fa;
+
+    /* Убираем старый градиент у этой страницы */
+    background-repeat: no-repeat;
+}
+
+/* Легкая затемняющая подложка для читаемости текста (опционально) */
+body.main-page::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    background: rgba(255, 255, 255, 0.15); /* Совсем легкая дымка */
+    pointer-events: none;
+    z-index: 0;
+}
+
+/* Контент должен быть выше дымки */
+body.main-page .site-header,
+body.main-page .container,
+body.main-page .cookie-banner {
+    position: relative;
+    z-index: 1;
+}
+
+/* ========================================
+   ЕДИНАЯ ШАПКА САЙТА (ОБНОВЛЕННАЯ)
+   ======================================== */
+
+.site-header {
+    width: 100%;
+    min-height: 76px;
+    box-sizing: border-box;
+
+    padding: 12px clamp(20px, 4.5%, 72px);
+
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+
+    /* Полупрозрачный фон с эффектом стекла */
+    background: rgba(255, 255, 255, 0.65); /* Белый с прозрачностью */
+    backdrop-filter: blur(12px); /* Размытие того, что под шапкой */
+    -webkit-backdrop-filter: blur(12px); /* Для Safari */
+
+    /* Легкая тень, чтобы отделить от контента */
+    border-bottom: 1px solid rgba(255, 255, 255, 0.4);
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+
+    /* Фиксируем шапку сверху (опционально, но удобно) */
+    position: sticky;
+    top: 0;
+    z-index: 100;
+}
+
+/* Меняем цвета текста на шапке для контраста */
+.site-header-username,
+.site-header-link {
+    color: #382273; /* Темно-фиолетовый текст вместо белого */
+    font-family: inherit;
+    font-size: 15px;
+    font-weight: 700; /* Сделал чуть жирнее для читаемости */
+    text-decoration: none;
+    white-space: nowrap;
+    transition: opacity 0.2s ease;
+}
+
+.site-header-username:hover,
+.site-header-link:hover {
+    opacity: 0.7;
+}
+
+.site-header-register {
+    padding: 10px 17px;
+    border: 2px solid #6040a8; /* Фиолетовая рамка */
+    border-radius: 11px;
+    color: #6040a8;
+}
+
+.site-header-register:hover {
+    background: #6040a8;
+    color: white;
+}
+
+.site-header-brand .hero-badge {
+    background: rgba(255, 255, 255, 0.5);
+    border-color: rgba(96, 64, 168, 0.3);
+    color: #382273; /* Темный текст */
+    backdrop-filter: none;
+}
+
+/* =========================================================
+   🎨 ЦВЕТА ТЕКСТА ДЛЯ ГЛАВНОЙ СТРАНИЦЫ
+   ========================================================= */
+
+/* Основной текст и заголовки */
+body.main-page {
+    color: #382273; /* Темно-фиолетовый для всего текста */
+}
+
+/* Заголовок H1 (Чем займёмся сегодня?) */
+body.main-page h1 {
+    color: #ffffff; /* Оставляем белым, но добавим тень */
+    text-shadow: 0 4px 15px rgba(56, 34, 115, 0.4),
+    0 2px 4px rgba(0, 0, 0, 0.2);
+    font-weight: 900;
+}
+
+/* Подзаголовок */
+body.main-page .subtitle {
+    color: #ffffff;
+    text-shadow: 0 2px 8px rgba(56, 34, 115, 0.3);
+    font-weight: 600;
+    font-size: 18px;
+}
+
+/* Заголовки секций (Что тебе хочется?, Сколько у тебя времени?) */
+body.main-page h2,
+body.main-page .section-title {
+    color: #ffffff;
+    text-shadow: 0 2px 8px rgba(56, 34, 115, 0.3);/* Легкая белая тень для объема */
+    font-weight: 800;
+}
+
+/* Текст в карточках (Активность, Творчество и т.д.) */
+body.main-page .category-title {
+    color: #302c3b;
+    text-shadow: none;
+}
+
+body.main-page .category-description {
+    color: #7a758a;
+    text-shadow: none;
+}
+
+/* =========================================================
+   🔐 СТРАНИЦЫ ВХОДА И РЕГИСТРАЦИИ
+   ========================================================= */
+
+/* Фон для этих страниц (та же картинка, что и на главной) */
+body:has(.auth-container) {
+    background-image: url('/images/main-bg.jpg');
+    background-size: cover;
+    background-position: center;
+    background-attachment: fixed;
+    background-color: #e6e2fa;
+}
+
+/* Контейнер по центру экрана */
+.auth-container {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: calc(100vh - 100px); /* Вычитаем высоту шапки */
+    padding: 40px 20px;
+}
+
+/* Сама карточка (эффект матового стекла) */
+.auth-card {
+    width: 100%;
+    max-width: 420px;
+    background: rgba(255, 255, 255, 0.95);
+    backdrop-filter: blur(15px);
+    -webkit-backdrop-filter: blur(15px);
+    border-radius: 24px;
+    padding: 40px;
+    box-shadow: 0 20px 50px rgba(56, 34, 115, 0.15);
+    border: 1px solid rgba(255, 255, 255, 0.6);
+    animation: authAppear 0.4s ease-out;
+}
+
+@keyframes authAppear {
+    from { opacity: 0; transform: translateY(20px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+/* Заголовок и иконка */
+.auth-header {
+    text-align: center;
+    margin-bottom: 30px;
+}
+
+.auth-icon {
+    display: inline-block;
+    font-size: 48px;
+    margin-bottom: 10px;
+    filter: drop-shadow(0 4px 10px rgba(0,0,0,0.1));
+}
+
+.auth-header h1 {
+    font-size: 32px;
+    color: #382273;
+    margin: 0 0 8px 0;
+    font-weight: 900;
+}
+
+.auth-subtitle {
+    color: #6b5a88;
+    font-size: 15px;
+    margin: 0;
+}
+
+/* Форма */
+.auth-form {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.auth-form label {
+    color: #382273;
+    font-size: 14px;
+    font-weight: 700;
+    margin-bottom: -8px; /* Прижимаем к полю */
+}
+
+.auth-form input {
+    width: 100%;
+    padding: 14px 16px;
+    border: 2px solid #e5e0f0;
+    border-radius: 14px;
+    background: #fbfaff;
+    color: #333;
+    font-size: 16px;
+    transition: all 0.2s ease;
+}
+
+.auth-form input:focus {
+    outline: none;
+    border-color: #8351ff;
+    background: #fff;
+    box-shadow: 0 0 0 4px rgba(131, 81, 255, 0.15);
+}
+
+/* Поле пароля (чтобы глазик был внутри) */
+.password-field {
+    position: relative;
+    display: flex;
+    align-items: center;
+}
+
+.password-field input {
+    padding-right: 48px; /* Место под кнопку */
+}
+
+/* Кнопка "Войти" */
+.auth-form .button {
+    margin-top: 10px;
+    padding: 16px;
+    font-size: 17px;
+    border-radius: 14px;
+    background: linear-gradient(135deg, #8351ff, #6336e8);
+    box-shadow: 0 8px 20px rgba(99, 54, 232, 0.3);
+    color: white;
+    font-weight: 800;
+    text-transform: none; /* Убираем капс, если был */
+    letter-spacing: 0.5px;
+}
+
+.auth-form .button:hover {
+    background: linear-gradient(135deg, #9571ff, #7348f0);
+    transform: translateY(-2px);
+    box-shadow: 0 12px 25px rgba(99, 54, 232, 0.4);
+}
+
+/* Ссылки внизу */
+.auth-link {
+    text-align: center;
+    margin-top: 25px;
+    color: #6b5a88;
+    font-size: 15px;
+}
+
+.auth-link a {
+    color: #8351ff;
+    font-weight: 800;
+    text-decoration: none;
+    transition: color 0.2s;
+}
+
+.auth-link a:hover {
+    color: #6336e8;
+    text-decoration: underline;
+}
+
+/* Сообщения об ошибках */
+.auth-error {
+    background: #ffe2eb;
+    color: #a52e52;
+    border: 1px solid #f3b7ca;
+    padding: 12px;
+    border-radius: 12px;
+    text-align: center;
+    font-size: 14px;
+    font-weight: 700;
+    margin-bottom: 20px;
+}
+
+.auth-success {
+    background: #d9ffeb;
+    color: #126b4b;
+    border: 1px solid #9cddbd;
+    padding: 12px;
+    border-radius: 12px;
+    text-align: center;
+    font-size: 14px;
+    font-weight: 700;
+    margin-bottom: 20px;
+}
+
+/* Адаптация под телефоны */
+@media (max-width: 480px) {
+    .auth-card {
+        padding: 30px 20px;
+        border-radius: 20px;
+    }
+
+    .auth-header h1 {
+        font-size: 26px;
+    }
+
+    .auth-icon {
+        font-size: 38px;
+    }
+}
+
+/* =========================================================
+   📖 СТРАНИЦА ЗАНЯТИЯ: НОВЫЙ НЕЖНЫЙ ФОН
+   ========================================================= */
+
+/* 1. Красивый градиентный фон (лаванда + персик) */
+body.activity-page {
+    background: linear-gradient(135deg, #e0c3fc 0%, #8ec5fc 100%) !important;
+    background-attachment: fixed !important;
+    min-height: 100vh;
+}
+
+/* 2. Заголовок страницы (чтобы был виден на фоне) */
+body.activity-page h1 {
+    color: #ffffff !important;
+    text-shadow: 0 4px 15px rgba(56, 34, 115, 0.4) !important;
+    font-weight: 900 !important;
+}
+
+/* 3. Убедимся, что контейнер не растягивается */
+body.activity-page .container {
+    max-width: 800px;
+    margin: 0 auto;
+    padding: 40px 20px 80px;
+}
+
+/* 4. Плашка "Для тебя" (если есть) — делаем контрастнее на фоне */
+body.activity-page .personal-recommendation {
+    background: linear-gradient(135deg, #fff0c9 0%, #ffe4a3 100%) !important;
+    border: 1px solid #f0c419 !important;
+    box-shadow: 0 10px 30px rgba(240, 196, 25, 0.2) !important;
+}
+
+/* =========================================================
+   👤 ЛИЧНЫЙ КАБИНЕТ: ФИНАЛЬНЫЙ ДИЗАЙН (ПЕРЕБИВАЕТ ВСЁ)
+   ========================================================= */
+
+/* --- 1. ОБЩИЙ ФОН И ШАПКА --- */
+body.section-page {
+    background: linear-gradient(135deg, #e0c3fc 0%, #8ec5fc 100%) !important;
+    background-attachment: fixed !important;
+    color: #2d3748 !important;
+    min-height: 100vh;
+}
+
+body.section-page .section-header {
+    background: rgba(255, 255, 255, 0.6) !important;
+    backdrop-filter: blur(15px);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.8) !important;
+}
+
+/* --- 2. СЕТКА (ДВЕ КОЛОНКИ) --- */
+body.section-page .section-layout {
+    display: grid !important;
+    grid-template-columns: 340px 1fr !important;
+    gap: 30px !important;
+    max-width: 1100px !important;
+    margin: 40px auto 60px !important;
+    padding: 0 20px !important;
+    align-items: start !important;
+}
+
+/* --- 3. ЛЕВАЯ КОЛОНКА (ПРОФИЛЬ) --- */
+body.section-page .profile-card {
+    background: #ffffff !important; /* Чистый белый */
+    border-radius: 32px !important;
+    padding: 40px 30px !important;
+    box-shadow: 0 20px 40px rgba(160, 140, 220, 0.15) !important;
+    border: 1px solid #ffffff !important;
+    text-align: center !important;
+}
+
+body.section-page .profile-name {
+    font-size: 28px !important;
+    font-weight: 900 !important;
+    color: #1a202c !important;
+}
+
+/* Сетка кнопок */
+body.section-page .profile-actions-grid {
+    display: grid !important;
+    grid-template-columns: 1fr !important;
+    gap: 12px !important;
+    margin-top: 25px !important;
+}
+
+/* Общие стили кнопок */
+body.section-page .achievements-section-button,
+body.section-page .favorites-section-button,
+body.section-page .my-activity-section-button {
+    background: #f8fafc !important;
+    border: 2px solid #f0ebff !important;
+    border-radius: 20px !important;
+    padding: 16px 20px !important;
+    min-height: 72px !important; /* Одинаковая высота */
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    justify-content: center !important;
+    text-align: center !important;
+    color: #4a5568 !important;
+    font-weight: 800 !important;
+    font-size: 16px !important;
+    text-decoration: none !important;
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.02) !important;
+    transition: all 0.3s ease !important;
+    margin: 0 !important; /* Убираем старые отступы */
+}
+
+/* Эффект наведения */
+body.section-page .achievements-section-button:hover,
+body.section-page .favorites-section-button:hover,
+body.section-page .my-activity-section-button:hover {
+    background: #ffffff !important;
+    border-color: #8351ff !important;
+    color: #8351ff !important;
+    transform: translateY(-3px) !important;
+    box-shadow: 0 10px 25px rgba(131, 81, 255, 0.15) !important;
+}
+
+body.section-page .achievements-section-button-progress {
+    margin-top: 4px !important;
+    font-size: 13px !important;
+    color: #a0aec0 !important;
+    font-weight: 600 !important;
+}
+
+body.section-page .achievements-section-button-progress strong {
+    color: #8351ff !important;
+}
+
+/* --- 4. ПРАВАЯ КОЛОНКА (ЧЕЛЛЕНДЖ) --- */
+body.section-page .daily-challenge {
+    background: #ffffff !important; /* БЕЛЫЙ фон вместо оранжевого */
+    border-radius: 32px !important;
+    padding: 40px !important;
+    color: #2d3748 !important;
+    box-shadow: 0 20px 50px rgba(160, 140, 220, 0.2) !important;
+    border: 1px solid #ffffff !important;
+    position: relative !important;
+    overflow: hidden !important;
+}
+
+/* Цветная полоска сверху */
+body.section-page .daily-challenge::before {
+    content: "" !important;
+    position: absolute !important;
+    top: 0 !important;
+    left: 0 !important;
+    right: 0 !important;
+    height: 8px !important;
+    background: linear-gradient(90deg, #667eea, #764ba2, #ff9a9e) !important;
+}
+
+/* Текст в челлендже (темный!) */
+body.section-page .daily-challenge-title {
+    color: #1a202c !important;
+    font-size: 32px !important;
+    font-weight: 900 !important;
+}
+
+body.section-page .daily-challenge-subtitle {
+    color: #718096 !important;
+}
+
+body.section-page .challenge-activity-title {
+    color: #1a202c !important;
+    font-size: 28px !important;
+    font-weight: 900 !important;
+}
+
+body.section-page .challenge-activity-description {
+    color: #4a5568 !important;
+    font-size: 16px !important;
+}
+
+/* Мета-данные (Время, Место) */
+body.section-page .challenge-meta-item {
+    background: #f7fafc !important;
+    border: 1px solid #e2e8f0 !important;
+    color: #4a5568 !important;
+    border-radius: 14px !important;
+    padding: 10px 18px !important;
+    font-weight: 700 !important;
+}
+
+/* Секции (Инструкция, Факт) */
+body.section-page .challenge-info-section {
+    border-top: 2px dashed #e2e8f0 !important;
+    padding-top: 20px !important;
+    margin-top: 25px !important;
+}
+
+body.section-page .challenge-info-section h3 {
+    color: #1a202c !important;
+    font-weight: 800 !important;
+}
+
+body.section-page .challenge-info-section p {
+    color: #4a5568 !important;
+}
+
+body.section-page .challenge-fact {
+    background: #f0ebff !important;
+    border-radius: 20px !important;
+    padding: 24px !important;
+    border: none !important;
+}
+
+body.section-page .challenge-fact h3,
+body.section-page .challenge-fact p {
+    color: #51318f !important;
+}
+
+/* Кнопки в челлендже */
+body.section-page .challenge-start-button,
+body.section-page .challenge-complete-button {
+    background: linear-gradient(135deg, #8351ff, #6336e8) !important;
+    color: #ffffff !important;
+    border-radius: 20px !important;
+    padding: 16px 36px !important;
+    font-weight: 900 !important;
+    box-shadow: 0 10px 25px rgba(131, 81, 255, 0.3) !important;
+    border: none !important;
+}
+
+body.section-page .challenge-decline-button {
+    background: #f7fafc !important;
+    color: #718096 !important;
+    border: 2px solid #e2e8f0 !important;
+    border-radius: 20px !important;
+    padding: 16px 36px !important;
+    font-weight: 800 !important;
+}
+
+body.section-page .daily-challenge-status {
+    background: #f0fff4 !important;
+    color: #276749 !important;
+    border: 1px solid #9ae6b4 !important;
+    border-radius: 20px !important;
+    padding: 18px !important;
+    font-weight: 800 !important;
+}
+
+/* Ссылки на материалы */
+body.section-page .material-button {
+    background: #f7fafc !important;
+    color: #4a5568 !important;
+    border: 2px solid #e2e8f0 !important;
+    border-radius: 14px !important;
+    padding: 12px 24px !important;
+    font-weight: 700 !important;
+}
+
+body.section-page .material-button:hover {
+    background: #8351ff !important;
+    color: #ffffff !important;
+    border-color: #8351ff !important;
+}
+
+/* --- 5. АДАПТИВ --- */
+@media (max-width: 900px) {
+    body.section-page .section-layout {
+        grid-template-columns: 1fr !important;
+    }
+    body.section-page .daily-challenge {
+        padding: 25px 20px !important;
+    }
+}
+
+/* Исправление цвета текста в шапке личного кабинета */
+body.section-page .section-header-username,
+body.section-page .section-header-username span,
+body.section-page .top-link,
+body.section-page .logout-button {
+    color: #382273 !important;
+    font-weight: 800 !important;
+}
+
+body.section-page .section-header-username:hover,
+body.section-page .top-link:hover {
+    opacity: 0.7 !important;
+}
+
+/* Убираем лишнюю полоску сверху */
+body.section-page .daily-challenge::before {
+    display: none !important;
+    content: none !important;
+}
+
+@media (max-width: 768px) {
+    /* 1. Шапка: аккуратно в одну строку */
+    .site-header {
+        display: flex;
+        flex-wrap: nowrap;
+        justify-content: space-between;
+        align-items: center;
+        padding: 8px 12px;
+        gap: 8px;
+    }
+
+    /* 2. Левая группа */
+    .site-header-brand-group {
+        display: flex;
+        align-items: center;
+        gap: 12px; /* Отступ между иконками */
+        flex-shrink: 1;
+        min-width: 0;
+    }
+
+    /* 3. Логотип: ПРЯЧЕМ ТЕКСТ, ОСТАВЛЯЕМ ТОЛЬКО ЗВЕЗДОЧКУ */
+    .site-header-brand {
+        text-decoration: none;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 32px;  /* Делаем логотип квадратным */
+        height: 32px;
+        background-color: #f0ebff; /* Легкий фон (подстройте под свой дизайн) */
+        border-radius: 50%; /* Круглая кнопка */
+    }
+
+    .site-header-brand .hero-badge {
+        font-size: 0 !important; /* Скрываем текст "Daily Activity" */
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .site-header-brand .hero-badge::before {
+        content: "✨"; /* Оставляем только эмодзи */
+        font-size: 18px !important;
+    }
+
+    /* 6. Правая группа (Кнопки) */
+    .site-header-actions {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-shrink: 0;
+    }
+
+    /* Делаем кнопки аккуратными */
+    .site-header-link {
+        font-size: 13px !important;
+        padding: 6px 10px;
+        white-space: nowrap;
+        border-radius: 6px;
+    }
+
+    /* Выделяем кнопку "Регистрация" */
+    .site-header-register {
+        border: 1px solid #a08ce6;
+        color: #a08ce6;
+    }
+
+    .site-header-logout-form {
+        margin: 0;
+    }
+}
+
+.draw-players-card {
+    margin: 16px 0;
+    padding: 16px;
+    border: 1px solid rgba(118, 75, 162, 0.15);
+    border-radius: 16px;
+    background: rgba(255, 255, 255, 0.75);
+}
+
+.draw-players-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 12px;
+    color: #382273;
+}
+
+.draw-players-heading span {
+    color: #8068a8;
+    font-size: 13px;
+}
+
+.draw-players-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 8px;
+}
+
+.draw-player-item {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: #f3effb;
+    color: #382273;
+}
+
+.draw-player-item.is-painter {
+    background: #e8defb;
+    border: 1px solid #b99be8;
+}
+
+.draw-player-item small {
+    color: #8068a8;
+    font-size: 12px;
+}
+
+/* =========================================================
+   БАЗОВЫЕ СТИЛИ ИГРЫ
+   ========================================================= */
+
+.quiz-game {
+    font-family: inherit; /* Использует шрифт твоего сайта */
+    max-width: 800px;
+    margin: 0 auto;
+    padding: 20px;
+    color: #333;
+    background: #fff;
+    border-radius: 16px;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.05);
+}
+
+.quiz-screen h3 {
+    text-align: center;
+    font-size: 24px;
+    margin-bottom: 24px;
+    color: #2c3e50;
+}
+
+/* =========================================================
+   ЭКРАН 1: ВЫБОР ТЕМЫ
+   ========================================================= */
+
+.quiz-topics {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    margin-top: 20px;
+}
+
+.quiz-topic-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px 16px;
+    font-size: 18px;
+    font-weight: 600;
+    color: #2c3e50;
+    background: #f8f9fa;
+    border: 2px solid #e9ecef;
+    border-radius: 16px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.02);
+}
+
+.quiz-topic-btn:hover {
+    background: #fff;
+    border-color: #4caf50;
+    transform: translateY(-2px);
+    box-shadow: 0 6px 16px rgba(76, 175, 80, 0.15);
+}
+
+.quiz-topic-btn:active {
+    transform: translateY(0);
+}
+
+/* =========================================================
+   ЭКРАН 2: ВОПРОС
+   ========================================================= */
+
+.quiz-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 16px;
+    font-size: 15px;
+    font-weight: 500;
+}
+
+.quiz-back-btn {
+    background: none;
+    border: none;
+    color: #6c757d;
+    cursor: pointer;
+    font-size: 15px;
+    padding: 8px 12px;
+    border-radius: 8px;
+    transition: background 0.2s;
+}
+
+.quiz-back-btn:hover {
+    background: #f1f3f5;
+    color: #333;
+}
+
+.quiz-progress {
+    color: #6c757d;
+}
+
+.quiz-timer {
+    font-size: 18px;
+    font-weight: 700;
+    color: #e74c3c;
+    background: #fdf2f2;
+    padding: 4px 12px;
+    border-radius: 20px;
+}
+
+/* Полоса таймера */
+.quiz-timer-bar {
+    width: 100%;
+    height: 8px;
+    background: #e9ecef;
+    border-radius: 4px;
+    overflow: hidden;
+    margin-bottom: 24px;
+}
+
+.quiz-timer-fill {
+    height: 100%;
+    width: 100%;
+    background: #4caf50;
+    transition: width 0.1s linear, background-color 0.3s;
+}
+
+/* Картинка */
+.quiz-image {
+    display: block;
+    max-width: 100%;
+    max-height: 250px;
+    margin: 0 auto 20px;
+    border-radius: 12px;
+    object-fit: contain;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+}
+
+/* Текст вопроса */
+.quiz-question p {
+    font-size: 20px;
+    font-weight: 600;
+    text-align: center;
+    line-height: 1.4;
+    margin-bottom: 28px;
+    color: #2c3e50;
+}
+
+/* =========================================================
+   ОТВЕТЫ (Сетка 2x2 на мобилке, 4x1 на десктопе)
+   ========================================================= */
+
+.quiz-answers {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-bottom: 20px;
+}
+
+@media (min-width: 600px) {
+    .quiz-answers {
+        grid-template-columns: repeat(4, 1fr);
+    }
+}
+
+.quiz-answer {
+    padding: 16px 12px;
+    font-size: 16px;
+    font-weight: 500;
+    color: #333;
+    background: #fff;
+    border: 2px solid #ced4da;
+    border-radius: 12px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    min-height: 60px;
+}
+
+.quiz-answer:hover:not(:disabled) {
+    border-color: #4caf50;
+    background: #f1f8e9;
+    transform: translateY(-2px);
+}
+
+.quiz-answer:disabled {
+    cursor: default;
+    opacity: 0.8;
+}
+
+/* Состояния правильного/неправильного ответа */
+.quiz-answer.is-correct {
+    background: #e8f5e9 !important;
+    border-color: #4caf50 !important;
+    color: #2e7d32;
+    box-shadow: 0 0 0 2px #4caf50 inset;
+}
+
+.quiz-answer.is-wrong {
+    background: #ffebee !important;
+    border-color: #ef5350 !important;
+    color: #c62828;
+    box-shadow: 0 0 0 2px #ef5350 inset;
+}
+
+/* Пояснение */
+.quiz-explanation {
+    text-align: center;
+    font-size: 15px;
+    color: #555;
+    background: #f8f9fa;
+    padding: 12px;
+    border-radius: 8px;
+    border-left: 4px solid #2196f3;
+    margin-top: 16px;
+    animation: fadeIn 0.3s ease;
+}
+
+/* =========================================================
+   ЭКРАН 3: РЕЗУЛЬТАТ (НОВЫЙ ДИЗАЙН)
+   ========================================================= */
+
+.quiz-result-card {
+    text-align: center;
+    padding: 40px 20px;
+    background: linear-gradient(135deg, #ffffff, #f8f9fa);
+    border-radius: 24px;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.05);
+    border: 1px solid #e9ecef;
+    animation: resultAppear 0.6s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+}
+
+.quiz-result-emoji {
+    font-size: 64px;
+    margin-bottom: 16px;
+    animation: bounceIn 0.8s ease;
+}
+
+.quiz-result-title {
+    font-size: 26px;
+    font-weight: 700;
+    color: #2c3e50;
+    margin-bottom: 24px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+}
+
+.quiz-result-score {
+    display: flex;
+    align-items: baseline;
+    justify-content: center;
+    gap: 8px;
+    font-size: 72px;
+    font-weight: 900;
+    color: #4caf50;
+    line-height: 1;
+    margin-bottom: 16px;
+    text-shadow: 0 4px 10px rgba(76, 175, 80, 0.2);
+}
+
+.quiz-result-score-total {
+    font-size: 32px;
+    color: #adb5bd;
+    font-weight: 600;
+}
+
+.quiz-result-text {
+    font-size: 18px;
+    color: #6c757d;
+    margin-bottom: 32px;
+}
+
+/* Кнопки на экране результата */
+.quiz-result-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    max-width: 300px;
+    margin: 0 auto;
+}
+
+@media (min-width: 600px) {
+    .quiz-result-actions {
+        flex-direction: row;
+        max-width: 400px;
+    }
+}
+
+.quiz-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px 24px;
+    font-size: 16px;
+    font-weight: 600;
+    border-radius: 12px;
+    cursor: pointer;
+    border: none;
+    transition: all 0.2s ease;
+    width: 100%;
+}
+
+.quiz-btn-primary {
+    background: #4caf50;
+    color: #fff;
+    box-shadow: 0 4px 12px rgba(76, 175, 80, 0.3);
+}
+
+.quiz-btn-primary:hover {
+    background: #43a047;
+    transform: translateY(-2px);
+    box-shadow: 0 6px 16px rgba(76, 175, 80, 0.4);
+}
+
+.quiz-btn-secondary {
+    background: #fff;
+    color: #495057;
+    border: 2px solid #ced4da;
+}
+
+.quiz-btn-secondary:hover {
+    background: #f8f9fa;
+    border-color: #adb5bd;
+}
+
+/* Анимации */
+@keyframes resultAppear {
+    from { opacity: 0; transform: scale(0.9) translateY(20px); }
+    to { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+@keyframes bounceIn {
+    0% { transform: scale(0); }
+    50% { transform: scale(1.2); }
+    100% { transform: scale(1); }
+}
+
+/* Конфетти */
+.confetti {
+    position: fixed;
+    top: -20px; /* Начинаем чуть выше экрана */
+    width: 10px;
+    height: 10px;
+    background-color: #f00;
+    z-index: 9999;
+    pointer-events: none;
+    border-radius: 2px;
+    animation: fall linear forwards;
+}
+
+@keyframes fall {
+    0% {
+        transform: translateY(0) rotate(0deg);
+        opacity: 1;
+    }
+    100% {
+        transform: translateY(105vh) rotate(720deg); /* Падаем за пределы экрана */
+        opacity: 0.7;
+    }
+}
+
+
+/* =========================================================
+   АНИМАЦИИ И МЕЛОЧИ
+   ========================================================= */
+
+@keyframes fadeIn {
+    from { opacity: 0; transform: translateY(5px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+/* Скрываем скрытые элементы */
+[hidden] {
+    display: none !important;
+}
+
+/* Убираем стандартный фокус для кнопок */
+.quiz-topic-btn:focus,
+.quiz-answer:focus,
+.quiz-back-btn:focus {
+    outline: none;
+    box-shadow: 0 0 0 3px rgba(76, 175, 80, 0.3);
+}
+
+.mini-game-quiz {
+    font-size: 5rem;
+    line-height: 1;
+    filter: drop-shadow(0 5px 0 rgba(111, 75, 202, 0.2));
+}

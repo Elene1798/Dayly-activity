@@ -165,10 +165,10 @@
 
                 <select name="gameType" required>
                     <option value="">Тип игры</option>
-                    <option value="MEMORY">🧠 Память</option>
+                    <option value="MEMORY"> Память</option>
                     <option value="SNAKE">🐍 Змейка</option>
                     <option value="WORD">🔤 Слова</option>
-                    <option value="QUIZ">🧩 Викторина</option>
+                    <option value="QUIZ">🧠 Викторина</option>
                     <option value="CROCODILE">🐊 Крокодил</option>
                     <option value="PUZZLE">🧩 Пазлы</option>
                     <option value="SUDOKU">🔢 Судоку</option>
@@ -241,10 +241,10 @@
 
                             <div class="mini-game-meta">
 
-                                <span th:if="${game.gameType == 'MEMORY'}">🧠 Память</span>
+                                <span th:if="${game.gameType == 'MEMORY'}"> Память</span>
                                 <span th:if="${game.gameType == 'SNAKE'}">🐍 Змейка</span>
                                 <span th:if="${game.gameType == 'WORD'}">🔤 Слова</span>
-                                <span th:if="${game.gameType == 'QUIZ'}">🧩 Викторина</span>
+                                <span th:if="${game.gameType == 'QUIZ'}">🧠 Викторина</span>
                                 <span th:if="${game.gameType == 'CROCODILE'}">🐊 Крокодил</span>
                                 <span th:if="${game.gameType == 'PUZZLE'}">🧩 Пазлы</span>
                                 <span th:if="${game.gameType == 'DRAW_AND_GUESS'}">🎨 Рисуй и угадывай (для двоих)</span>
@@ -294,6 +294,12 @@
                             📍 Локации
                         </a>
 
+                        <a th:if="${game.gameType == 'QUIZ'}"
+                           th:href="@{'/admin/mini-game/' + ${game.id} + '/quiz'}"
+                           class="mini-game-tasks-button">
+                            ❓ Вопросы
+                        </a>
+
 
                         <a th:unless="${game.gameType == 'PUZZLE'}"
                            th:href="@{'/admin/mini-game/' + ${game.id} + '/tasks'}"
@@ -331,14 +337,14 @@
                                   th:text="${game.description}"></textarea>
 
                         <select name="gameType" required>
-                            <option value="MEMORY" th:selected="${game.gameType == 'MEMORY'}">🧠 Память</option>
+                            <option value="MEMORY" th:selected="${game.gameType == 'MEMORY'}"> Память</option>
                             <option value="SNAKE" th:selected="${game.gameType == 'SNAKE'}">🐍 Змейка</option>
                             <option value="WORD" th:selected="${game.gameType == 'WORD'}">🔤 Слова</option>
-                            <option value="QUIZ" th:selected="${game.gameType == 'QUIZ'}">🧩 Викторина</option>
+                            <option value="QUIZ" th:selected="${game.gameType == 'QUIZ'}">🧠 Викторина</option>
                             <option value="CROCODILE" th:selected="${game.gameType == 'CROCODILE'}">🐊 Крокодил</option>
                             <option value="PUZZLE">🧩 Пазлы</option>
                             <option value="DRAW_AND_GUESS" th:selected="${game.gameType == 'DRAW_AND_GUESS'}">🎨 Рисуй и угадывай (для двоих)</option>
-                            <option value="SPY" th:selected="${game.gameType == 'DRAW_AND_GUESS'}">🕵️ Шпион (3-10 человек)</option>
+                            <option value="SPY" th:selected="${game.gameType == 'SPY'}">🕵️ Шпион (3-10 человек)</option>
 
                         </select>
 

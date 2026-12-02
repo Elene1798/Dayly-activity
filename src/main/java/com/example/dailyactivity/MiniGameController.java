@@ -1,5 +1,6 @@
 package com.example.dailyactivity;
 
+import com.example.dailyactivity.dto.QuizQuestionDto;
 import com.example.dailyactivity.model.*;
 import com.example.dailyactivity.repository.*;
 import com.example.dailyactivity.service.*;
@@ -35,6 +36,7 @@ public class MiniGameController {
     private final PuzzleCompletionRepository puzzleCompletionRepository;
     private final SudokuRecordRepository sudokuRecordRepository;
     private final SnakeSettingsRepository snakeSettingsRepository;
+    private final QuizQuestionService quizQuestionService;
 
 
     public MiniGameController(
@@ -49,7 +51,8 @@ public class MiniGameController {
             PuzzleService puzzleService,
             PuzzleCompletionRepository puzzleCompletionRepository,
             SudokuRecordRepository sudokuRecordRepository,
-            SnakeSettingsRepository snakeSettingsRepository
+            SnakeSettingsRepository snakeSettingsRepository,
+            QuizQuestionService quizQuestionService
     ) {
         this.miniGameService = miniGameService;
         this.miniGameTaskService = miniGameTaskService;
@@ -63,6 +66,7 @@ public class MiniGameController {
         this.puzzleCompletionRepository = puzzleCompletionRepository;
         this.sudokuRecordRepository = sudokuRecordRepository;
         this.snakeSettingsRepository = snakeSettingsRepository;
+        this.quizQuestionService = quizQuestionService;
     }
 
     @GetMapping("/{id}")
@@ -160,6 +164,30 @@ public class MiniGameController {
             return "fragments/mini-game-spy";
         }
 
+        if ("QUIZ".equalsIgnoreCase(miniGame.getGameType())) {
+            List<QuizQuestion> questions = quizQuestionService.findActiveByMiniGame(miniGame);
+
+            // Превращаем в DTO (чтобы избежать ошибок с Hibernate)
+            List<QuizQuestionDto> dtoList = questions.stream()
+                    .map(QuizQuestionDto::from)
+                    .toList();
+
+            // Сериализуем в JSON-строку прямо здесь
+            String jsonQuestions = "[]";
+            try {
+                com.fasterxml.jackson.databind.ObjectMapper mapper = new com.fasterxml.jackson.databind.ObjectMapper();
+                jsonQuestions = mapper.writeValueAsString(dtoList);
+            } catch (Exception e) {
+                e.printStackTrace();
+            }
+
+            // Передаем УЖЕ СТРОКУ в модель
+            model.addAttribute("quizQuestionsJson", jsonQuestions);
+            model.addAttribute("miniGame", miniGame);
+            model.addAttribute("activityId", activityId);
+
+            return "fragments/mini-game-quiz";
+        }
 
         List<MiniGameTask> tasks;
 
@@ -257,6 +285,7 @@ public class MiniGameController {
             return "fragments/mini-game-memory";
         }
 
+
         if ("CROCODILE".equalsIgnoreCase(miniGame.getGameType())) {
             model.addAttribute("tasks", tasks);
             return "fragments/mini-game-crocodile";
@@ -267,8 +296,9 @@ public class MiniGameController {
             return "fragments/mini-game-snake";
         }
 
-        return "fragments/mini-game-word";
+        return "fragments/mini-game-completed";
     }
+
 
 
     @GetMapping("/type/{gameType}/next")

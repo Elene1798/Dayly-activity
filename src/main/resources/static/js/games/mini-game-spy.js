@@ -13,7 +13,16 @@ function initializeSpyGame(game) {
     const cardEl = game.querySelector('[data-spy-card]');
     const cardRoleEl = game.querySelector('[data-spy-card-role]');
     const cardLocationEl = game.querySelector('[data-spy-card-location]');
+    const hostControls = game.querySelector('[data-spy-host-controls]');
     const startControls = game.querySelector('[data-spy-start-controls]');
+    const resultControls = game.querySelector('[data-spy-result-controls]');
+
+    const guessedButton = game.querySelector('[data-spy-guessed]');
+    const notFoundButton = game.querySelector('[data-spy-not-found]');
+
+    const resultBanner = game.querySelector('[data-spy-result]');
+    const resultMessage = game.querySelector('[data-spy-result-message]');
+    const resultDetails = game.querySelector('[data-spy-result-details]');
     const copyCodeButton = game.querySelector('[data-spy-copy-code]');
     const copyFeedback = game.querySelector('[data-spy-copy-feedback]');
 
@@ -24,6 +33,31 @@ function initializeSpyGame(game) {
     let timerInterval = null;
     let currentPlayerId = null;
     let roomSubscription = null;
+    let gameStartedState = false;
+
+
+    function updateHostControls(gameStarted) {
+        if (!hostControls) return;
+
+        hostControls.hidden = !isHost;
+
+        if (!isHost) return;
+
+        if (startControls) {
+            startControls.hidden = Boolean(gameStarted);
+        }
+
+        if (resultControls) {
+            resultControls.hidden = !gameStarted;
+        }
+
+        console.log('SPY HOST CONTROLS:', {
+            isHost,
+            gameStarted,
+            startVisible: !startControls?.hidden,
+            resultVisible: !resultControls?.hidden
+        });
+    }
 
     // =====================================
     // PLAYER ID
@@ -146,6 +180,8 @@ function initializeSpyGame(game) {
                 currentPlayerId = data.playerId;
                 isHost = true;
 
+                gameStartedState = false;
+
                 localStorage.setItem(
                     'spyPlayerId_' + roomId,
                     currentPlayerId
@@ -158,6 +194,8 @@ function initializeSpyGame(game) {
                 roomId = data.roomId;
                 currentPlayerId = data.playerId;
                 isHost = data.isHost;
+
+                gameStartedState = Boolean(data.gameStarted);
 
                 localStorage.setItem(
                     'spyPlayerId_' + roomId,
@@ -199,8 +237,13 @@ function initializeSpyGame(game) {
 
                 if (data.isHost !== undefined) {
                     isHost = data.isHost;
-                    startControls.hidden = !isHost;
                 }
+
+                if (data.gameStarted !== undefined) {
+                    gameStartedState = Boolean(data.gameStarted);
+                }
+
+                updateHostControls(gameStartedState);
 
                 startTimer(data.timerEndTime);
                 break;
@@ -233,7 +276,8 @@ function initializeSpyGame(game) {
             }
         );
 
-        startControls.hidden = !isHost;
+        gameStartedState = Boolean(data && data.gameStarted);
+        updateHostControls(gameStartedState);
 
         if (isHost) {
             playStatus.textContent = 'Ты создатель комнаты 👑';
@@ -254,6 +298,8 @@ function initializeSpyGame(game) {
     // =====================================
 
     function updatePlayers(players) {
+        if (!Array.isArray(players)) return;
+
         playersListEl.textContent = players.map(player => {
             let label = player.name;
 
@@ -272,22 +318,36 @@ function initializeSpyGame(game) {
             player => player.online
         ).length;
 
-        playStatus.textContent =
-            'Игроков в комнате: ' + onlineCount;
-
         const currentPlayer = players.find(
             player => player.playerId === currentPlayerId
         );
 
+        console.log('SPY HOST DEBUG:', {
+            currentPlayerId: currentPlayerId,
+            serverHostPlayer: players.find(player => player.isHost),
+            currentPlayer: currentPlayer,
+            gameStartedState: gameStartedState
+        });
+
         if (currentPlayer) {
-            isHost = currentPlayer.isHost;
-            startControls.hidden = !isHost;
+            isHost = Boolean(currentPlayer.isHost);
         }
+
+        updateHostControls(gameStartedState);
+
+
+        console.log('SPY HOST UPDATED:', {
+            currentPlayerId,
+            isHost,
+            onlineCount,
+            players
+        });
     }
 
     // =====================================
     // ROOM MESSAGES
     // =====================================
+
 
     function handleRoomMessage(data) {
         console.log('SPY ROOM MESSAGE:', data);
@@ -298,15 +358,51 @@ function initializeSpyGame(game) {
             data.type === 'room_state' ||
             data.type === 'game_started'
         ) {
+            if (data.gameStarted !== undefined) {
+                gameStartedState = Boolean(data.gameStarted);
+            }
+
             if (data.players) {
                 updatePlayers(data.players);
             }
 
-            if (data.gameStarted === true) {
+            if (data.type === 'game_started') {
+                if (resultBanner) {
+                    resultBanner.hidden = true;
+                }
+
                 playStatus.textContent = 'Игра началась!';
             }
+
+            updateHostControls(gameStartedState);
+        }
+
+        if (data.type === 'round_finished') {
+            gameStartedState = false;
+
+            if (resultBanner) {
+                resultBanner.hidden = false;
+            }
+
+            if (resultMessage) {
+                resultMessage.textContent =
+                    data.message || 'Раунд завершён';
+            }
+
+            if (resultDetails) {
+                resultDetails.textContent =
+                    'Шпион: ' + (data.spyName || 'неизвестен') +
+                    '. Локация: ' + (data.location || 'не указана');
+            }
+
+            playStatus.textContent = 'Раунд завершён!';
+
+            stopTimer();
+
+            updateHostControls(false);
         }
     }
+
 
     // =====================================
     // TIMER
@@ -437,6 +533,43 @@ function initializeSpyGame(game) {
             }
         });
 
+
+// =====================================
+// ЗАВЕРШЕНИЕ РАУНДА
+// =====================================
+
+    function sendRoundResult(destination) {
+        if (!isHost) {
+            playStatus.textContent =
+                'Только ведущий может завершить раунд';
+            return;
+        }
+
+        if (!stompClient || !stompClient.connected || !roomId) {
+            playStatus.textContent = 'Нет подключения к комнате';
+            return;
+        }
+
+        stompClient.send(
+            '/app/spy/' + roomId + '/' + destination,
+            {},
+            JSON.stringify({})
+        );
+    }
+
+    if (guessedButton) {
+        guessedButton.addEventListener('click', function () {
+            sendRoundResult('guessed');
+        });
+    }
+
+    if (notFoundButton) {
+        notFoundButton.addEventListener('click', function () {
+            sendRoundResult('not-found');
+        });
+    }
+
+
     // =====================================
     // EXIT ROOM
     // =====================================
@@ -445,14 +578,22 @@ function initializeSpyGame(game) {
         .addEventListener('click', function () {
 
             if (stompClient && stompClient.connected && roomId) {
-                stompClient.send(
+                const clientToDisconnect = stompClient;
+
+                clientToDisconnect.send(
                     '/app/spy/' + roomId + '/leave',
                     {},
                     JSON.stringify({})
                 );
 
-                stompClient.disconnect();
+                setTimeout(function () {
+                    if (clientToDisconnect.connected) {
+                        clientToDisconnect.disconnect();
+                    }
+                }, 300);
             }
+
+            stompClient = null;
 
             if (roomSubscription) {
                 roomSubscription = null;
@@ -474,7 +615,12 @@ function initializeSpyGame(game) {
             roomCodeEl.textContent = '—';
             timerEl.textContent = '180';
 
-            startControls.hidden = true;
+            if (hostControls) hostControls.hidden = true;
+            if (startControls) startControls.hidden = true;
+            if (resultControls) resultControls.hidden = true;
+            if (resultBanner) resultBanner.hidden = true;
+
+            gameStartedState = false;
 
             if (copyFeedback) {
                 copyFeedback.textContent = '';

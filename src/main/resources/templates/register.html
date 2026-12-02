@@ -57,18 +57,17 @@
 
 </header>
 
-<div class="container">
+<div class="container auth-container">
+    <div class="auth-card">
+        <div class="auth-header">
+            <span class="auth-icon">📝</span>
+            <h1>Регистрация</h1>
+            <p class="auth-subtitle">Создайте аккаунт, чтобы сохранять прогресс</p>
+        </div>
 
-    <h1>Регистрация</h1>
+        <p th:if="${error}" th:text="${error}" class="auth-error"></p>
 
-    <p th:if="${error}"
-       th:text="${error}"
-       class="auth-error">
-    </p>
-
-    <form th:action="@{/register}"
-          method="post"
-          class="auth-form">
+        <form th:action="@{/register}" method="post" class="auth-form">
 
         <label for="username">
             Логин
@@ -102,19 +101,12 @@
             </button>
         </div>
 
-        <button class="button"
-                type="submit">
-            Зарегистрироваться
-        </button>
+            <button class="button" type="submit">Зарегистрироваться</button>
+        </form>
 
-    </form>
-
-    <p class="auth-link">
-        Уже есть аккаунт?
-        <a th:href="@{/login}">
-            Войти
-        </a>
-    </p>
+        <p class="auth-link">
+            Уже есть аккаунт? <a th:href="@{/login}">Войти</a>
+        </p>
 
 </div>
 

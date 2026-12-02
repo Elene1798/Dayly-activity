@@ -8,6 +8,7 @@ import com.example.dailyactivity.service.DrawRoomService;
 import com.example.dailyactivity.service.MiniGameService;
 import com.example.dailyactivity.service.MiniGameTaskService;
 import jakarta.annotation.PreDestroy;
+import org.springframework.context.event.EventListener;
 import org.springframework.messaging.MessageHeaders;
 import org.springframework.messaging.handler.annotation.DestinationVariable;
 import org.springframework.messaging.handler.annotation.MessageMapping;
@@ -16,6 +17,7 @@ import org.springframework.messaging.simp.SimpMessageHeaderAccessor;
 import org.springframework.messaging.simp.SimpMessageType;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Controller;
+import org.springframework.web.socket.messaging.SessionDisconnectEvent;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -32,14 +34,15 @@ import java.util.concurrent.TimeUnit;
 public class DrawGameController {
 
     private static final int ROUND_DURATION_SECONDS = 90;
+    private static final int MAX_PLAYERS = 6;
 
     private final SimpMessagingTemplate messagingTemplate;
     private final DrawRoomService roomService;
     private final MiniGameService miniGameService;
     private final MiniGameTaskService taskService;
+
     private final Random random = new Random();
 
-    // Таймеры выполняются на сервере, независимо от браузеров.
     private final ScheduledExecutorService roundScheduler =
             Executors.newSingleThreadScheduledExecutor(runnable -> {
                 Thread thread = new Thread(
@@ -54,8 +57,8 @@ public class DrawGameController {
             SimpMessagingTemplate messagingTemplate,
             DrawRoomService roomService,
             MiniGameService miniGameService,
-            MiniGameTaskService taskService) {
-
+            MiniGameTaskService taskService
+    ) {
         this.messagingTemplate = messagingTemplate;
         this.roomService = roomService;
         this.miniGameService = miniGameService;
@@ -67,15 +70,14 @@ public class DrawGameController {
         roundScheduler.shutdownNow();
     }
 
-    private String getSessionId(
-            SimpMessageHeaderAccessor accessor) {
-        return accessor.getSessionId();
+    private String getSessionId(SimpMessageHeaderAccessor accessor) {
+        return accessor == null ? null : accessor.getSessionId();
     }
 
     private void sendToSession(
             String sessionId,
-            Map<String, ?> payload) {
-
+            Map<String, ?> payload
+    ) {
         if (sessionId == null || sessionId.isBlank()) {
             return;
         }
@@ -100,9 +102,9 @@ public class DrawGameController {
 
     private void sendRoomMessage(
             DrawRoom room,
-            Map<String, Object> payload) {
-
-        if (room == null || room.getRoomId() == null) {
+            Map<String, Object> payload
+    ) {
+        if (room == null) {
             return;
         }
 
@@ -118,35 +120,68 @@ public class DrawGameController {
         return result;
     }
 
-    @MessageMapping("/draw/create")
-    public void createRoom(
-            SimpMessageHeaderAccessor headerAccessor) {
+    private Map<String, Object> errorMessage(String text) {
+        Map<String, Object> error = message("error");
+        error.put("message", text);
+        return error;
+    }
 
-        String sessionId = getSessionId(headerAccessor);
+    private void sendError(String sessionId, String text) {
+        sendToSession(sessionId, errorMessage(text));
+    }
+
+    private boolean isPlayer(DrawRoom room, String sessionId) {
+        return room != null
+                && sessionId != null
+                && room.containsPlayer(sessionId);
+    }
+
+    // --------------------------------------------------
+    // СОЗДАНИЕ КОМНАТЫ
+    // --------------------------------------------------
+
+    @MessageMapping("/draw/create")
+    public void createRoom(SimpMessageHeaderAccessor accessor) {
+
+        String sessionId = getSessionId(accessor);
 
         if (sessionId == null || sessionId.isBlank()) {
             return;
         }
 
-        // На случай, если эта сессия раньше была в другой комнате.
-        roomService.leaveAllRooms(sessionId);
+        // Если игрок уже находится в другой комнате,
+        // корректно удаляем его оттуда.
+        for (DrawRoom oldRoom :
+                roomService.getRoomsContainingPlayers()) {
+
+            if (oldRoom.containsPlayer(sessionId)) {
+                removePlayerFromRoom(
+                        oldRoom.getRoomId(),
+                        sessionId
+                );
+            }
+        }
 
         DrawRoom room = roomService.createRoom(sessionId);
-        room.setPainterSessionId(sessionId);
 
         Map<String, Object> response = message("room_created");
         response.put("roomId", room.getRoomId());
         response.put("role", "painter");
 
         sendToSession(sessionId, response);
+        sendRoomState(room);
     }
+
+    // --------------------------------------------------
+    // ПРИСОЕДИНЕНИЕ К КОМНАТЕ
+    // --------------------------------------------------
 
     @MessageMapping("/draw/{roomId}/join")
     public void joinRoom(
             @DestinationVariable String roomId,
-            SimpMessageHeaderAccessor headerAccessor) {
-
-        String sessionId = getSessionId(headerAccessor);
+            SimpMessageHeaderAccessor accessor
+    ) {
+        String sessionId = getSessionId(accessor);
 
         if (sessionId == null || sessionId.isBlank()) {
             return;
@@ -155,115 +190,172 @@ public class DrawGameController {
         DrawRoom room = roomService.getRoom(roomId);
 
         if (room == null) {
-            Map<String, Object> error = message("error");
-            error.put(
-                    "message",
+            sendError(
+                    sessionId,
                     "Комната не найдена. Проверь код и попробуй ещё раз."
             );
-            sendToSession(sessionId, error);
             return;
         }
 
         synchronized (room) {
-            String role;
 
-            if (sessionId.equals(room.getPainterSessionId())) {
-                role = "painter";
-            } else if (sessionId.equals(room.getGuesserSessionId())) {
-                role = "guesser";
-            } else if (room.getGuesserSessionId() == null
-                    && room.getConnectedSessions().size() < 2) {
-                room.setGuesserSessionId(sessionId);
-                role = "guesser";
-            } else {
-                Map<String, Object> error = message("error");
-                error.put("message", "Комната уже заполнена.");
-                sendToSession(sessionId, error);
+            if (roomService.getRoom(roomId) != room) {
+                sendError(sessionId, "Комната больше не существует.");
                 return;
             }
 
-            room.getConnectedSessions().add(sessionId);
+            if (room.containsPlayer(sessionId)) {
+                sendJoined(room, sessionId);
+                sendRoomState(room);
+                return;
+            }
 
-            Map<String, Object> joined = message("joined");
-            joined.put("roomId", room.getRoomId());
-            joined.put("role", role);
-            sendToSession(sessionId, joined);
+            if (room.isFull()) {
+                sendError(sessionId, "В комнате уже 6 игроков.");
+                return;
+            }
 
-            sendRoomMessage(room, message("clear"));
+            // Не допускаем одновременного участия одной сессии
+            // в нескольких комнатах.
+            for (DrawRoom otherRoom :
+                    roomService.getRoomsContainingPlayers()) {
+
+                if (otherRoom != room
+                        && otherRoom.containsPlayer(sessionId)) {
+                    removePlayerFromRoom(
+                            otherRoom.getRoomId(),
+                            sessionId
+                    );
+                }
+            }
+
+            if (!room.addPlayer(sessionId)) {
+                sendError(sessionId, "Не удалось присоединиться к комнате.");
+                return;
+            }
+
+            sendJoined(room, sessionId);
             sendRoomState(room);
 
-            if (room.isFull() && !room.isRoundActive()) {
+            sendRoomMessage(room, message("clear"));
+
+            // ВАЖНО: игра начинается уже при двух участниках,
+            // а не только после заполнения всех шести мест.
+            if (room.canStartGame() && !room.isRoundActive()) {
                 startRound(room);
             }
         }
     }
 
-    private void sendRoomState(DrawRoom room) {
-        Map<String, Object> state = message("room_state");
+    private void sendJoined(DrawRoom room, String sessionId) {
 
-        state.put(
-                "painterConnected",
-                room.getPainterSessionId() != null
-                        && room.getConnectedSessions().contains(
-                        room.getPainterSessionId()
-                )
+        Map<String, Object> joined = message("joined");
+        joined.put("roomId", room.getRoomId());
+
+        joined.put(
+                "role",
+                sessionId.equals(room.getPainterSessionId())
+                        ? "painter"
+                        : "guesser"
         );
 
-        state.put(
-                "guesserConnected",
-                room.getGuesserSessionId() != null
-                        && room.getConnectedSessions().contains(
-                        room.getGuesserSessionId()
-                )
-        );
-
-        sendRoomMessage(room, state);
+        sendToSession(sessionId, joined);
     }
 
-    /**
-     * Запускает раунд, выбирая ещё не использованное слово.
-     * Вызов безопасен и из обработчиков сообщений, и из таймера.
-     */
+    // --------------------------------------------------
+    // СОСТОЯНИЕ КОМНАТЫ И СПИСОК ИГРОКОВ
+    // --------------------------------------------------
+
+    private void sendRoomState(DrawRoom room) {
+
+        if (room == null) {
+            return;
+        }
+
+        List<String> sessionIds = room.getPlayerSessionIds();
+
+        Map<String, Object> state = message("room_state");
+
+        List<Map<String, Object>> players = new ArrayList<>();
+
+        for (int i = 0; i < sessionIds.size(); i++) {
+
+            String playerId = sessionIds.get(i);
+
+            boolean painter =
+                    playerId.equals(room.getPainterSessionId());
+
+            Map<String, Object> player = new HashMap<>();
+
+            player.put("number", i + 1);
+            player.put("role", painter ? "painter" : "guesser");
+            player.put("name", "Игрок " + (i + 1));
+            player.put("isPainter", painter);
+
+            players.add(player);
+        }
+
+        state.put("players", players);
+        state.put("playerCount", players.size());
+        state.put("maxPlayers", MAX_PLAYERS);
+        state.put("waitingForPlayers", players.size() < 2);
+
+        sendRoomMessage(room, state);
+
+        // Каждому участнику отправляем его текущую роль.
+        for (String playerId : sessionIds) {
+
+            Map<String, Object> role = message("role_changed");
+
+            role.put(
+                    "role",
+                    playerId.equals(room.getPainterSessionId())
+                            ? "painter"
+                            : "guesser"
+            );
+
+            sendToSession(playerId, role);
+        }
+    }
+
+    // --------------------------------------------------
+    // ЗАПУСК РАУНДА
+    // --------------------------------------------------
+
+
     private void startRound(DrawRoom room) {
+
         synchronized (room) {
-            // Любой предыдущий таймер становится недействительным.
-            long version = room.nextRoundVersion();
 
             if (roomService.getRoom(room.getRoomId()) != room
-                    || !room.isFull()) {
-                room.setRoundActive(false);
+                    || !room.canStartGame()
+                    || !room.hasPainter()
+                    || room.isRoundActive()) {
                 return;
             }
+
+            long version = room.nextRoundVersion();
 
             room.setPaused(false);
             room.setRemainingSeconds(ROUND_DURATION_SECONDS);
             room.setRoundEndsAtMillis(0);
 
             List<MiniGame> games =
-                    miniGameService.findAllActiveByType(
-                            "DRAW_AND_GUESS"
-                    );
+                    miniGameService.findAllActiveByType("DRAW_AND_GUESS");
 
             if (games == null || games.isEmpty()) {
                 room.setRoundActive(false);
-
-                Map<String, Object> error = message("error");
-                error.put(
-                        "message",
-                        "Нет активных игр «Рисуй и угадывай»"
+                sendRoomMessage(
+                        room,
+                        errorMessage("Нет активных игр «Рисуй и угадывай».")
                 );
-                sendRoomMessage(room, error);
                 return;
             }
 
-            /*
-             * Собираем уникальные отображаемые слова из всех активных
-             * игр этого типа. Если в базе несколько заданий с одинаковым
-             * словом, оно всё равно считается одним словом.
-             */
             Map<String, String> uniqueWords = new LinkedHashMap<>();
 
             for (MiniGame game : games) {
+
                 List<MiniGameTask> tasks =
                         taskService.findActiveByGame(game);
 
@@ -272,6 +364,7 @@ public class DrawGameController {
                 }
 
                 for (MiniGameTask task : tasks) {
+
                     String word = task.getAnswer() != null
                             && !task.getAnswer().isBlank()
                             ? task.getAnswer().trim()
@@ -282,6 +375,7 @@ public class DrawGameController {
                     }
 
                     word = word.trim().replaceAll("\\s+", " ");
+
                     String key = normalizeWord(word);
 
                     if (!key.isBlank()) {
@@ -292,28 +386,25 @@ public class DrawGameController {
 
             if (uniqueWords.isEmpty()) {
                 room.setRoundActive(false);
-
-                Map<String, Object> error = message("error");
-                error.put("message", "Нет слов для рисования.");
-                sendRoomMessage(room, error);
+                sendRoomMessage(
+                        room,
+                        errorMessage("Нет слов для рисования.")
+                );
                 return;
             }
-
 
             List<String> availableKeys = new ArrayList<>();
 
             String previousKey = normalizeWord(room.getCurrentWord());
 
-// Берём только слова, которые ещё не выпадали
-// ни одному игроку в этой комнате.
             for (String key : uniqueWords.keySet()) {
                 if (!room.getUsedWords().contains(key)) {
                     availableKeys.add(key);
                 }
             }
 
-// Если все слова закончились, начинаем новый цикл.
             if (availableKeys.isEmpty()) {
+
                 room.getUsedWords().clear();
 
                 for (String key : uniqueWords.keySet()) {
@@ -322,7 +413,6 @@ public class DrawGameController {
                     }
                 }
 
-                // Если в базе только одно слово, используем его снова.
                 if (availableKeys.isEmpty()) {
                     availableKeys.addAll(uniqueWords.keySet());
                 }
@@ -334,36 +424,49 @@ public class DrawGameController {
 
             String word = uniqueWords.get(selectedKey);
 
-// Запоминаем слово для обоих игроков до начала раунда.
             room.getUsedWords().add(selectedKey);
             room.setCurrentWord(word);
             room.setRoundActive(true);
             room.setPaused(false);
             room.setRemainingSeconds(ROUND_DURATION_SECONDS);
+
             room.setRoundEndsAtMillis(
                     System.currentTimeMillis()
                             + ROUND_DURATION_SECONDS * 1000L
             );
 
+            // Формируем сообщение с новым словом.
             Map<String, Object> wordMessage = message("word");
             wordMessage.put("word", word);
-            sendToSession(room.getPainterSessionId(), wordMessage);
 
-            Map<String, Object> roundMessage =
-                    message("round_started");
+            // Формируем сообщение о начале раунда.
+            Map<String, Object> roundMessage = message("round_started");
             roundMessage.put("duration", ROUND_DURATION_SECONDS);
+            roundMessage.put(
+                    "painterIndex",
+                    room.getPlayerSessionIds().indexOf(
+                            room.getPainterSessionId()
+                    )
+            );
+
+            // Сначала отправляем состояние и роли игроков.
             sendRoomMessage(room, roundMessage);
 
-            // Сервер сам завершит раунд через 90 секунд.
+            // Затем отправляем слово художнику.
+            sendToSession(room.getPainterSessionId(), wordMessage);
+
+            // Запускаем таймер раунда.
             roundScheduler.schedule(
                     () -> finishRoundByTimeout(room, version),
-                    room.getRemainingSeconds(),
+                    ROUND_DURATION_SECONDS,
                     TimeUnit.SECONDS
             );
         }
     }
 
+
     private String normalizeWord(String word) {
+
         if (word == null) {
             return "";
         }
@@ -373,15 +476,16 @@ public class DrawGameController {
                 .toLowerCase(Locale.ROOT);
     }
 
-    /**
-     * Вызывается серверным таймером. Старые таймеры ничего не делают,
-     * если раунд уже завершился или начался следующий.
-     */
+    // --------------------------------------------------
+    // ЗАВЕРШЕНИЕ ПО ТАЙМЕРУ
+    // --------------------------------------------------
+
     private void finishRoundByTimeout(
             DrawRoom room,
-            long expectedVersion) {
-
+            long expectedVersion
+    ) {
         synchronized (room) {
+
             if (roomService.getRoom(room.getRoomId()) != room
                     || !room.isRoundActive()
                     || room.isPaused()
@@ -397,81 +501,88 @@ public class DrawGameController {
             Map<String, Object> timeout = message("round_skipped");
             timeout.put("word", room.getCurrentWord());
             timeout.put("timeout", true);
+
             sendRoomMessage(room, timeout);
 
-            swapRolesAndStartRound(room);
+            // По окончании времени художник меняется.
+            movePainterAndStartRound(room);
         }
     }
 
-    private void swapRolesAndStartRound(DrawRoom room) {
+    // --------------------------------------------------
+    // СМЕНА ХУДОЖНИКА
+    // --------------------------------------------------
+
+    private void movePainterAndStartRound(DrawRoom room) {
+
         synchronized (room) {
-            if (!room.isFull()) {
+
+            if (roomService.getRoom(room.getRoomId()) != room) {
                 return;
             }
 
-            String oldPainter = room.getPainterSessionId();
-            String oldGuesser = room.getGuesserSessionId();
+            if (!room.canStartGame()) {
+                room.setRoundActive(false);
+                room.setPaused(false);
+                room.setCurrentWord(null);
+                room.setRoundEndsAtMillis(0);
 
-            room.setPainterSessionId(oldGuesser);
-            room.setGuesserSessionId(oldPainter);
+                sendRoomMessage(room, message("clear"));
+                sendRoomState(room);
+                return;
+            }
+
+            room.moveToNextPainter();
+
+            room.setRoundActive(false);
+            room.setPaused(false);
+            room.setCurrentWord(null);
+            room.setRoundEndsAtMillis(0);
 
             sendRoomMessage(room, message("clear"));
-
-            Map<String, Object> painterRole =
-                    message("role_changed");
-            painterRole.put("role", "painter");
-            sendToSession(oldGuesser, painterRole);
-
-            Map<String, Object> guesserRole =
-                    message("role_changed");
-            guesserRole.put("role", "guesser");
-            sendToSession(oldPainter, guesserRole);
+            sendRoomState(room);
 
             startRound(room);
         }
     }
 
+    // --------------------------------------------------
+    // ПАУЗА И ПРОДОЛЖЕНИЕ
+    // --------------------------------------------------
+
     @MessageMapping("/draw/{roomId}/pause")
     public void togglePause(
             @DestinationVariable String roomId,
-            SimpMessageHeaderAccessor headerAccessor) {
-
-        String sessionId = getSessionId(headerAccessor);
-
-        if (sessionId == null || sessionId.isBlank()) {
-            return;
-        }
-
+            SimpMessageHeaderAccessor accessor
+    ) {
+        String sessionId = getSessionId(accessor);
         DrawRoom room = roomService.getRoom(roomId);
 
-        if (room == null) {
+        if (room == null || !isPlayer(room, sessionId)) {
             return;
         }
 
         synchronized (room) {
-            boolean isPlayer =
-                    sessionId.equals(room.getPainterSessionId())
-                            || sessionId.equals(room.getGuesserSessionId());
 
-            if (!isPlayer || !room.isFull() || !room.isRoundActive()) {
+            if (!room.isRoundActive()) {
                 return;
             }
 
             if (!room.isPaused()) {
+
                 long millisLeft =
-                        room.getRoundEndsAtMillis() - System.currentTimeMillis();
+                        room.getRoundEndsAtMillis()
+                                - System.currentTimeMillis();
 
-                int secondsLeft = (int) Math.ceil(millisLeft / 1000.0);
+                int secondsLeft =
+                        (int) Math.ceil(millisLeft / 1000.0);
 
-                // Если время уже вышло, не ставим завершённый раунд на паузу.
                 if (secondsLeft <= 0) {
                     return;
                 }
 
                 room.setRemainingSeconds(secondsLeft);
                 room.setPaused(true);
-
-                // Делаем запланированное завершение недействительным.
                 room.nextRoundVersion();
 
                 Map<String, Object> paused = message("round_paused");
@@ -480,6 +591,7 @@ public class DrawGameController {
                 sendRoomMessage(room, paused);
 
             } else {
+
                 int secondsLeft = room.getRemainingSeconds();
 
                 if (secondsLeft <= 0) {
@@ -487,8 +599,10 @@ public class DrawGameController {
                 }
 
                 room.setPaused(false);
+
                 room.setRoundEndsAtMillis(
-                        System.currentTimeMillis() + secondsLeft * 1000L
+                        System.currentTimeMillis()
+                                + secondsLeft * 1000L
                 );
 
                 long version = room.nextRoundVersion();
@@ -507,27 +621,28 @@ public class DrawGameController {
         }
     }
 
+    // --------------------------------------------------
+    // РИСОВАНИЕ
+    // --------------------------------------------------
+
     @MessageMapping("/draw/{roomId}/stroke")
     public void handleStroke(
             @DestinationVariable String roomId,
             @Payload Map<String, Object> point,
-            SimpMessageHeaderAccessor headerAccessor) {
-
-        String sessionId = getSessionId(headerAccessor);
-
-        if (sessionId == null || point == null) {
-            return;
-        }
-
+            SimpMessageHeaderAccessor accessor
+    ) {
+        String sessionId = getSessionId(accessor);
         DrawRoom room = roomService.getRoom(roomId);
 
-        if (room == null) {
+        if (room == null || point == null) {
             return;
         }
 
         synchronized (room) {
+
             if (!room.isRoundActive()
                     || room.isPaused()
+                    || sessionId == null
                     || !sessionId.equals(room.getPainterSessionId())) {
                 return;
             }
@@ -539,12 +654,11 @@ public class DrawGameController {
                 return;
             }
 
-            x = Math.max(0.0, Math.min(1.0, x));
-            y = Math.max(0.0, Math.min(1.0, y));
-
             Map<String, Object> stroke = message("stroke");
-            stroke.put("x", x);
-            stroke.put("y", y);
+
+            stroke.put("x", Math.max(0.0, Math.min(1.0, x)));
+            stroke.put("y", Math.max(0.0, Math.min(1.0, y)));
+
             stroke.put(
                     "start",
                     Boolean.TRUE.equals(point.get("start"))
@@ -560,6 +674,7 @@ public class DrawGameController {
     }
 
     private Double decimalNumber(Object value) {
+
         if (value == null) {
             return null;
         }
@@ -570,6 +685,7 @@ public class DrawGameController {
                     : Double.parseDouble(value.toString());
 
             return Double.isFinite(result) ? result : null;
+
         } catch (NumberFormatException ignored) {
             return null;
         }
@@ -578,14 +694,9 @@ public class DrawGameController {
     @MessageMapping("/draw/{roomId}/clear")
     public void clearCanvas(
             @DestinationVariable String roomId,
-            SimpMessageHeaderAccessor headerAccessor) {
-
-        String sessionId = getSessionId(headerAccessor);
-
-        if (sessionId == null) {
-            return;
-        }
-
+            SimpMessageHeaderAccessor accessor
+    ) {
+        String sessionId = getSessionId(accessor);
         DrawRoom room = roomService.getRoom(roomId);
 
         if (room == null) {
@@ -593,53 +704,60 @@ public class DrawGameController {
         }
 
         synchronized (room) {
-            if (room.isRoundActive()
-                    || !room.isPaused()
+
+            if (!room.isRoundActive()
+                    || room.isPaused()
+                    || sessionId == null
                     || !sessionId.equals(room.getPainterSessionId())) {
-                sendRoomMessage(room, message("clear"));
+                return;
             }
+
+            sendRoomMessage(room, message("clear"));
         }
     }
+
+    // --------------------------------------------------
+    // УГАДЫВАНИЕ
+    // --------------------------------------------------
 
     @MessageMapping("/draw/{roomId}/guess")
     public void handleGuess(
             @DestinationVariable String roomId,
             @Payload Map<String, String> payload,
-            SimpMessageHeaderAccessor headerAccessor) {
-
-        String sessionId = getSessionId(headerAccessor);
-
-        if (sessionId == null) {
-            return;
-        }
-
+            SimpMessageHeaderAccessor accessor
+    ) {
+        String sessionId = getSessionId(accessor);
         DrawRoom room = roomService.getRoom(roomId);
 
-        if (room == null) {
+        if (room == null || payload == null) {
             return;
         }
 
         synchronized (room) {
+
             if (!room.isRoundActive()
                     || room.isPaused()
-                    || !sessionId.equals(room.getGuesserSessionId())) {
+                    || !isPlayer(room, sessionId)
+                    || sessionId.equals(room.getPainterSessionId())) {
                 return;
             }
 
-            String guess = payload == null ? null : payload.get("text");
+            String guess = payload.get("text");
 
             boolean correct = guess != null
                     && room.getCurrentWord() != null
-                    && guess.trim().equalsIgnoreCase(
-                    room.getCurrentWord().trim()
+                    && normalizeWord(guess).equals(
+                    normalizeWord(room.getCurrentWord())
             );
 
             Map<String, Object> result = message("guess_result");
             result.put("correct", correct);
             result.put("guess", guess == null ? "" : guess);
+
             sendRoomMessage(room, result);
 
             if (correct) {
+
                 room.setRoundActive(false);
                 room.setPaused(false);
                 room.setRoundEndsAtMillis(0);
@@ -647,22 +765,31 @@ public class DrawGameController {
 
                 Map<String, Object> won = message("round_won");
                 won.put("word", room.getCurrentWord());
+
+                int winnerIndex =
+                        room.getPlayerSessionIds().indexOf(sessionId);
+
+                won.put("winner", "Игрок " + (winnerIndex + 1));
+
                 sendRoomMessage(room, won);
+
+                // После правильного ответа автоматически
+                // выбираем следующего художника и запускаем раунд.
+                movePainterAndStartRound(room);
             }
         }
     }
 
+    // --------------------------------------------------
+    // ПРОПУСК СЛОВА
+    // --------------------------------------------------
+
     @MessageMapping("/draw/{roomId}/skip")
     public void skipWord(
             @DestinationVariable String roomId,
-            SimpMessageHeaderAccessor headerAccessor) {
-
-        String sessionId = getSessionId(headerAccessor);
-
-        if (sessionId == null) {
-            return;
-        }
-
+            SimpMessageHeaderAccessor accessor
+    ) {
+        String sessionId = getSessionId(accessor);
         DrawRoom room = roomService.getRoom(roomId);
 
         if (room == null) {
@@ -670,7 +797,10 @@ public class DrawGameController {
         }
 
         synchronized (room) {
+
             if (!room.isRoundActive()
+                    || room.isPaused()
+                    || sessionId == null
                     || !sessionId.equals(room.getPainterSessionId())) {
                 return;
             }
@@ -682,107 +812,154 @@ public class DrawGameController {
 
             Map<String, Object> skipped = message("round_skipped");
             skipped.put("word", room.getCurrentWord());
+            skipped.put("timeout", false);
+
             sendRoomMessage(room, skipped);
 
-            // При ручном пропуске художник пока остаётся прежним.
+            // При ручном пропуске художник остаётся прежним.
             startRound(room);
         }
     }
 
+    // --------------------------------------------------
+    // СЛЕДУЮЩИЙ РАУНД
+    // --------------------------------------------------
+
     @MessageMapping("/draw/{roomId}/next")
     public void nextWord(
             @DestinationVariable String roomId,
-            SimpMessageHeaderAccessor headerAccessor) {
+            SimpMessageHeaderAccessor accessor
+    ) {
+        // Следующий раунд запускается сервером автоматически.
+        // Старый обработчик оставлен для совместимости с клиентом.
+    }
 
-        String sessionId = getSessionId(headerAccessor);
+    // --------------------------------------------------
+    // ВЫХОД ИГРОКА
+    // --------------------------------------------------
+
+    @MessageMapping("/draw/{roomId}/leave")
+    public void leaveRoom(
+            @DestinationVariable String roomId,
+            SimpMessageHeaderAccessor accessor
+    ) {
+        String sessionId = getSessionId(accessor);
 
         if (sessionId == null || sessionId.isBlank()) {
             return;
         }
 
+        removePlayerFromRoom(roomId, sessionId);
+
+        sendToSession(sessionId, message("left"));
+    }
+
+    private void removePlayerFromRoom(
+            String roomId,
+            String sessionId
+    ) {
         DrawRoom room = roomService.getRoom(roomId);
 
-        if (room == null) {
+        if (room == null || sessionId == null) {
             return;
         }
 
         synchronized (room) {
-            if (!room.isFull() || room.isRoundActive()) {
+
+            // Защита от повторного удаления:
+            // например, если сначала пришёл /leave,
+            // а затем SessionDisconnectEvent.
+            if (!room.containsPlayer(sessionId)) {
                 return;
             }
 
-            if (!sessionId.equals(room.getPainterSessionId())
-                    && !sessionId.equals(room.getGuesserSessionId())) {
+            boolean wasPainter =
+                    sessionId.equals(room.getPainterSessionId());
+
+            room.removePlayer(sessionId);
+
+            if (room.getPlayerCount() == 0) {
+
+                room.setRoundActive(false);
+                room.setPaused(false);
+                room.setCurrentWord(null);
+                room.setRoundEndsAtMillis(0);
+                room.nextRoundVersion();
+
+                roomService.removeRoom(roomId);
                 return;
             }
 
-            swapRolesAndStartRound(room);
+            if (wasPainter) {
+
+                // Останавливаем старый раунд и инвалидируем таймер.
+                room.setRoundActive(false);
+                room.setPaused(false);
+                room.setCurrentWord(null);
+                room.setRoundEndsAtMillis(0);
+                room.nextRoundVersion();
+
+                // После удаления художника выбираем первого
+                // оставшегося игрока. Далее очередь идёт по кругу.
+                room.setPainterSessionId(null);
+                room.moveToNextPainter();
+
+                sendRoomMessage(room, message("clear"));
+
+                if (room.canStartGame()) {
+                    sendRoomState(room);
+                    startRound(room);
+                } else {
+                    sendRoomState(room);
+                }
+
+            } else {
+
+                // Если угадывающий вышел и остался один игрок,
+                // останавливаем раунд: угадывать больше некому.
+                if (!room.canStartGame() && room.isRoundActive()) {
+
+                    room.setRoundActive(false);
+                    room.setPaused(false);
+                    room.setCurrentWord(null);
+                    room.setRoundEndsAtMillis(0);
+                    room.nextRoundVersion();
+
+                    sendRoomMessage(room, message("clear"));
+                }
+
+                sendRoomState(room);
+            }
+
+            Map<String, Object> left = message("player_left");
+            left.put("playerCount", room.getPlayerCount());
+            left.put("maxPlayers", MAX_PLAYERS);
+
+            sendRoomMessage(room, left);
         }
     }
 
-    /**
-     * Выход игрока из комнаты.
-     * Клиент отправляет сообщение на /app/draw/{roomId}/leave.
-     */
-    @MessageMapping("/draw/{roomId}/leave")
-    public void leaveRoom(
-            @DestinationVariable String roomId,
-            SimpMessageHeaderAccessor headerAccessor) {
+    // --------------------------------------------------
+    // АВТОМАТИЧЕСКОЕ УДАЛЕНИЕ ПРИ ОТКЛЮЧЕНИИ WEBSOCKET
+    // --------------------------------------------------
 
-        String sessionId = getSessionId(headerAccessor);
+    @EventListener
+    public void handleWebSocketDisconnect(SessionDisconnectEvent event) {
+
+        String sessionId = event.getSessionId();
 
         if (sessionId == null || sessionId.isBlank()) {
             return;
         }
 
-        DrawRoom room = roomService.getRoom(roomId);
+        for (DrawRoom room :
+                roomService.getRoomsContainingPlayers()) {
 
-        if (room != null) {
-            synchronized (room) {
-                if (room.getConnectedSessions().contains(sessionId)) {
-                    room.setRoundActive(false);
-                    room.nextRoundVersion();
-
-                    Map<String, Object> left = message("player_left");
-                    sendRoomMessage(room, left);
-
-                    room.setCurrentWord(null);
-                }
-            }
-        }
-
-        roomService.leaveAllRooms(sessionId);
-
-        room.setPaused(false);
-        room.setRoundEndsAtMillis(0);
-
-        // Уведомляем браузер выходящего игрока, чтобы показать лобби.
-        sendToSession(sessionId, message("left"));
-
-        // Если второй игрок остался, он становится художником
-        // и может дождаться нового участника.
-        DrawRoom remainingRoom = roomService.getRoom(roomId);
-
-        if (remainingRoom != null) {
-            synchronized (remainingRoom) {
-                if (!remainingRoom.getConnectedSessions().isEmpty()) {
-                    String remainingSession = remainingRoom
-                            .getConnectedSessions()
-                            .iterator()
-                            .next();
-
-                    remainingRoom.setPainterSessionId(remainingSession);
-                    remainingRoom.setGuesserSessionId(null);
-                    remainingRoom.setRoundActive(false);
-                    remainingRoom.setCurrentWord(null);
-
-                    Map<String, Object> role =
-                            message("role_changed");
-                    role.put("role", "painter");
-                    sendToSession(remainingSession, role);
-
-                    sendRoomState(remainingRoom);
-                }
+            if (room.containsPlayer(sessionId)) {
+                removePlayerFromRoom(
+                        room.getRoomId(),
+                        sessionId
+                );
             }
         }
     }

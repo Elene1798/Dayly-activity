@@ -62,27 +62,27 @@ function initializeCrocodileGame(gameElement) {
     const ROUND_TYPES = [
         {
             id: "GESTURES",
-            title: "🤸 Жесты",
+            title: "РАУНД: Жесты",
             time: 60
         },
         {
             id: "MIMIC",
-            title: "😐 Словами",
+            title: "РАУНД: Словами",
             time: 60
         },
         {
             id: "SLOW",
-            title: "🐢 Медленно",
+            title: "РАУНД: Наоборот",
             time: 60
         },
         {
             id: "FAST",
-            title: "⚡ 15 секунд",
+            title: "РАУНД: ⚡ 15 секунд",
             time: 15
         },
         {
             id: "SITUATION",
-            title: "🎭 Ситуация",
+            title: "РАУНД: Ситуация",
             time: 60
         }
     ];
@@ -90,6 +90,9 @@ function initializeCrocodileGame(gameElement) {
 
     let players = [];
     let rounds = [];
+
+    const usedTaskIds = new Set();
+    const usedTaskTexts = new Set();
 
     let difficulty = "MEDIUM";
 
@@ -200,6 +203,9 @@ function initializeCrocodileGame(gameElement) {
 
         players = [];
 
+        usedTaskIds.clear();
+        usedTaskTexts.clear();
+
         inputs.forEach((input, index) => {
 
             let name =
@@ -211,8 +217,7 @@ function initializeCrocodileGame(gameElement) {
 
             players.push({
                 name: name,
-                score: 0,
-                usedTaskIds: new Set()
+                score: 0
             });
         });
 
@@ -366,13 +371,6 @@ function initializeCrocodileGame(gameElement) {
         }
     });
 
-
-    /*
-     * Получить задание.
-     *
-     * Задание не должно повторяться
-     * у одного и того же игрока.
-     */
     async function getNextTask() {
 
         const miniGameId = getMiniGameId();
@@ -450,13 +448,16 @@ function initializeCrocodileGame(gameElement) {
             throw new Error("Сервер вернул не массив заданий");
         }
 
-        const player =
-            players[currentPlayerIndex];
+        const availableTasks = tasks.filter(task => {
 
-        const availableTasks =
-            tasks.filter(task =>
-                !player.usedTaskIds.has(task.id)
-            );
+            const normalizedText = String(task.content || "")
+                .trim()
+                .replace(/\s+/g, " ")
+                .toLocaleLowerCase("ru-RU");
+
+            return !usedTaskIds.has(task.id)
+                && !usedTaskTexts.has(normalizedText);
+        });
 
         console.log(
             "КРОКОДИЛ: доступных заданий:",
@@ -474,7 +475,14 @@ function initializeCrocodileGame(gameElement) {
                 )
                 ];
 
-        player.usedTaskIds.add(task.id);
+        usedTaskIds.add(task.id);
+
+        const normalizedText = String(task.content || "")
+            .trim()
+            .replace(/\s+/g, " ")
+            .toLocaleLowerCase("ru-RU");
+
+        usedTaskTexts.add(normalizedText);
 
         return task;
     }

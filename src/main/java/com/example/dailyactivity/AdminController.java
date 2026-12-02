@@ -12,6 +12,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.time.LocalDate;
 import java.util.EnumMap;
+import java.util.List;
 import java.util.Map;
 
 @Controller
@@ -26,6 +27,7 @@ public class AdminController {
     private final PuzzleService puzzleService;
     private final ActivityService activityService;
     private final SpyLocationRepository spyLocationRepository;
+    private final QuizQuestionService quizQuestionService;
 
 
     public AdminController(
@@ -36,7 +38,8 @@ public class AdminController {
             DailyRecommendationRepository dailyRecommendationRepository,
             PuzzleService puzzleService,
             ActivityService activityService,
-            SpyLocationRepository spyLocationRepository
+            SpyLocationRepository spyLocationRepository,
+            QuizQuestionService quizQuestionService
     ) {
         this.activityRepository = activityRepository;
         this.miniGameService = miniGameService;
@@ -46,6 +49,7 @@ public class AdminController {
         this.puzzleService = puzzleService;
         this.activityService = activityService;
         this.spyLocationRepository = spyLocationRepository;
+        this.quizQuestionService = quizQuestionService;
 
     }
 
@@ -560,6 +564,142 @@ public class AdminController {
     public String deleteSpyLocation(@PathVariable Long id) {
         spyLocationRepository.deleteById(id);
         return "redirect:/admin/spy/locations";
+    }
+
+    // =========================================================
+//  ВИКТОРИНА (QUIZ) — вопросы
+// =========================================================
+
+    @GetMapping("/mini-game/{id}/quiz")
+    public String quizAdmin(
+            @PathVariable Long id,
+            @RequestParam(required = false) String topic,
+            @RequestParam(required = false) String quizError,
+            @RequestParam(required = false) String quizSuccess,
+            Model model
+    ) {
+        MiniGame miniGame = miniGameService.findById(id);
+
+        if (miniGame == null || !"QUIZ".equalsIgnoreCase(miniGame.getGameType())) {
+            return "redirect:/admin";
+        }
+
+        QuizTopic selectedTopic = null;
+        if (topic != null && !topic.isBlank()) {
+            try {
+                selectedTopic = QuizTopic.valueOf(topic);
+            } catch (IllegalArgumentException ignored) {
+            }
+        }
+
+        List<QuizQuestion> questions = quizQuestionService.findByMiniGame(miniGame, selectedTopic);
+
+        Map<QuizTopic, Long> counts = new EnumMap<>(QuizTopic.class);
+        for (QuizTopic t : QuizTopic.values()) {
+            counts.put(t, quizQuestionService.countByTopic(miniGame, t));
+        }
+
+        model.addAttribute("miniGame", miniGame);
+        model.addAttribute("questions", questions);
+        model.addAttribute("topics", QuizTopic.values());
+        model.addAttribute("topicCounts", counts);
+        model.addAttribute("selectedTopic", selectedTopic);
+        model.addAttribute("quizError", quizError);
+        model.addAttribute("quizSuccess", quizSuccess);
+
+        return "admin-mini-game-quiz";
+    }
+
+    @PostMapping("/mini-game/{id}/quiz/add")
+    public String addQuizQuestion(
+            @PathVariable Long id,
+            @RequestParam QuizTopic topic,
+            @RequestParam String questionText,
+            @RequestParam String correctAnswer,
+            @RequestParam(required = false) String wrong1,
+            @RequestParam(required = false) String wrong2,
+            @RequestParam(required = false) String wrong3,
+            @RequestParam(required = false) String imageUrl,
+            @RequestParam(required = false) String explanation,
+            @RequestParam(value = "image", required = false) MultipartFile image
+    ) {
+        MiniGame miniGame = miniGameService.findById(id);
+        if (miniGame == null) return "redirect:/admin";
+
+        if (questionText == null || questionText.isBlank()
+                || correctAnswer == null || correctAnswer.isBlank()) {
+            return "redirect:/admin/mini-game/" + id + "/quiz?quizError=required";
+        }
+
+        if (quizQuestionService.isDuplicate(miniGame, questionText, null)) {
+            return "redirect:/admin/mini-game/" + id + "/quiz?quizError=duplicate";
+        }
+
+        QuizQuestion q = new QuizQuestion(miniGame, topic,
+                questionText.trim(), correctAnswer.trim());
+        q.setWrong1(blankToNull(wrong1));
+        q.setWrong2(blankToNull(wrong2));
+        q.setWrong3(blankToNull(wrong3));
+        q.setImageUrl(blankToNull(imageUrl));
+        q.setExplanation(blankToNull(explanation));
+
+        quizQuestionService.save(q, image);
+
+        return "redirect:/admin/mini-game/" + id + "/quiz?quizSuccess=added";
+    }
+
+    @PostMapping("/mini-game/quiz/{questionId}/edit")
+    public String editQuizQuestion(
+            @PathVariable Long questionId,
+            @RequestParam QuizTopic topic,
+            @RequestParam String questionText,
+            @RequestParam String correctAnswer,
+            @RequestParam(required = false) String wrong1,
+            @RequestParam(required = false) String wrong2,
+            @RequestParam(required = false) String wrong3,
+            @RequestParam(required = false) String imageUrl,
+            @RequestParam(required = false) String explanation,
+            @RequestParam(defaultValue = "false") boolean active,
+            @RequestParam(value = "image", required = false) MultipartFile image
+    ) {
+        QuizQuestion q = quizQuestionService.findById(questionId);
+        if (q == null) return "redirect:/admin";
+
+        Long gameId = q.getMiniGame().getId();
+
+        if (questionText == null || questionText.isBlank()
+                || correctAnswer == null || correctAnswer.isBlank()) {
+            return "redirect:/admin/mini-game/" + gameId + "/quiz?quizError=required";
+        }
+
+        if (quizQuestionService.isDuplicate(q.getMiniGame(), questionText, questionId)) {
+            return "redirect:/admin/mini-game/" + gameId + "/quiz?quizError=duplicate";
+        }
+
+        q.setTopic(topic);
+        q.setQuestionText(questionText.trim());
+        q.setCorrectAnswer(correctAnswer.trim());
+        q.setWrong1(blankToNull(wrong1));
+        q.setWrong2(blankToNull(wrong2));
+        q.setWrong3(blankToNull(wrong3));
+        q.setImageUrl(blankToNull(imageUrl));
+        q.setExplanation(blankToNull(explanation));
+        q.setActive(active);
+
+        quizQuestionService.save(q, image);
+
+        return "redirect:/admin/mini-game/" + gameId + "/quiz?quizSuccess=edited";
+    }
+
+    @PostMapping("/mini-game/quiz/{questionId}/delete")
+    public String deleteQuizQuestion(@PathVariable Long questionId) {
+        QuizQuestion q = quizQuestionService.findById(questionId);
+        if (q == null) return "redirect:/admin";
+
+        Long gameId = q.getMiniGame().getId();
+        quizQuestionService.delete(questionId);
+
+        return "redirect:/admin/mini-game/" + gameId + "/quiz?quizSuccess=deleted";
     }
 
 }

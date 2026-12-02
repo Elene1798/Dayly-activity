@@ -1,3 +1,4 @@
+
 package com.example.dailyactivity;
 
 import com.example.dailyactivity.model.SpyLocation;
@@ -79,10 +80,12 @@ public class SpyGameController {
         SpyRoom room = roomService.getRoom(roomId);
 
         if (room == null) {
-            sendToSession(sessionId, "/queue/spy", Map.of(
-                    "type", "error",
-                    "message", "Комната не найдена"
-            ));
+            if (sessionId != null) {
+                sendToSession(sessionId, "/queue/spy", Map.of(
+                        "type", "error",
+                        "message", "Комната не найдена"
+                ));
+            }
             return;
         }
 
@@ -109,6 +112,8 @@ public class SpyGameController {
         response.put("roomId", roomId);
         response.put("playerId", playerId);
         response.put("isHost", isHost);
+        response.put("hostPlayerId", room.getHostPlayerId());
+        response.put("gameStarted", room.isGameStarted());
         response.put("players", getPlayersList(room));
 
         sendToSession(sessionId, "/queue/spy", response);
@@ -121,7 +126,7 @@ public class SpyGameController {
         broadcastRoomState(room, "player_joined");
     }
 
-    // НАЧАЛО ИГРЫ
+    // НАЧАЛО И НОВЫЙ РАУНД
 
     @MessageMapping("/spy/{roomId}/start")
     public void startGame(
@@ -136,69 +141,109 @@ public class SpyGameController {
 
         String sessionId = header.getSessionId();
 
-        // Проверяем, что запрос отправил действующий создатель
-        SpyRoom.Player host = room.getPlayers().stream()
-                .filter(p -> p.online && sessionId != null
-                        && sessionId.equals(p.sessionId))
-                .findFirst()
-                .orElse(null);
-
-        if (host == null ||
-                !roomService.isHost(room, host.playerId)) {
-
-            System.out.println("SPY START: нет прав на запуск");
+        if (sessionId == null) {
             return;
         }
 
-        // Берём только подключённых игроков
-        List<SpyRoom.Player> onlinePlayers = room.getPlayers().stream()
-                .filter(p -> p.online && p.sessionId != null)
-                .collect(Collectors.toList());
-
-        if (onlinePlayers.size() < 3) {
-            sendToSession(
-                    sessionId,
-                    "/queue/spy",
-                    Map.of(
-                            "type", "error",
-                            "message", "Для начала игры нужно минимум 3 игрока"
-                    )
-            );
-            return;
-        }
-
-        // Получаем доступные локации
         List<SpyLocation> locations = locationRepo.findByActiveTrue();
 
         if (locations.isEmpty()) {
-            sendToSession(
-                    sessionId,
-                    "/queue/spy",
-                    Map.of(
-                            "type", "error",
-                            "message", "Нет доступных локаций"
-                    )
-            );
+            sendToSession(sessionId, "/queue/spy", Map.of(
+                    "type", "error",
+                    "message", "Нет доступных локаций"
+            ));
             return;
         }
 
-        // Каждый запуск выбираем нового случайного шпиона
-        SpyRoom.Player spy = onlinePlayers.get(
-                random.nextInt(onlinePlayers.size())
-        );
+        List<SpyRoom.Player> onlinePlayers;
+        SpyRoom.Player spy;
+        SpyLocation location;
 
-        // И новую локацию
-        SpyLocation location = locations.get(
-                random.nextInt(locations.size())
-        );
+        synchronized (room) {
 
-        // Обновляем состояние игры
-        room.setCurrentSpyPlayerId(spy.playerId);
-        room.setCurrentLocationName(location.getName());
-        room.setGameStarted(true);
+            // Проверяем, что запрос отправил действующий ведущий
+            SpyRoom.Player host = room.getPlayers().stream()
+                    .filter(p -> p.online && sessionId.equals(p.sessionId))
+                    .findFirst()
+                    .orElse(null);
 
-        long timerEndTime = System.currentTimeMillis() + 180_000;
-        room.setTimerEndTime(timerEndTime);
+            if (host == null ||
+                    !roomService.isHost(room, host.playerId)) {
+
+                System.out.println("SPY START: нет прав на запуск");
+                return;
+            }
+
+            // Не разрешаем запускать новый раунд, пока идёт текущий
+            if (room.isGameStarted()) {
+                sendToSession(sessionId, "/queue/spy", Map.of(
+                        "type", "error",
+                        "message", "Сначала заверши текущий раунд"
+                ));
+                return;
+            }
+
+            // Берём только подключённых игроков
+            onlinePlayers = room.getPlayers().stream()
+                    .filter(p -> p.online && p.sessionId != null)
+                    .collect(Collectors.toList());
+
+            if (onlinePlayers.size() < 3) {
+                sendToSession(sessionId, "/queue/spy", Map.of(
+                        "type", "error",
+                        "message", "Для начала игры нужно минимум 3 игрока"
+                ));
+                return;
+            }
+
+            // Выбираем только ещё не использованные локации
+            List<SpyLocation> unusedLocations = locations.stream()
+                    .filter(loc ->
+                            !room.getUsedLocationIds().contains(loc.getId())
+                    )
+                    .collect(Collectors.toList());
+
+            // Если все локации использованы — начинаем новый цикл
+            if (unusedLocations.isEmpty()) {
+                room.getUsedLocationIds().clear();
+                unusedLocations = new ArrayList<>(locations);
+
+                // По возможности не повторяем предыдущую локацию сразу
+                if (unusedLocations.size() > 1) {
+                    String previousLocation = room.getCurrentLocationName();
+
+                    unusedLocations.removeIf(loc ->
+                            Objects.equals(loc.getName(), previousLocation)
+                    );
+
+                    // На случай совпадения названий у всех локаций
+                    if (unusedLocations.isEmpty()) {
+                        unusedLocations = new ArrayList<>(locations);
+                    }
+                }
+            }
+
+            // Выбираем случайную локацию
+            location = unusedLocations.get(
+                    random.nextInt(unusedLocations.size())
+            );
+
+            room.getUsedLocationIds().add(location.getId());
+
+            // Выбираем нового шпиона
+            spy = onlinePlayers.get(
+                    random.nextInt(onlinePlayers.size())
+            );
+
+            // Обновляем состояние игры
+            room.setCurrentSpyPlayerId(spy.playerId);
+            room.setCurrentLocationName(location.getName());
+            room.setGameStarted(true);
+
+            room.setTimerEndTime(
+                    System.currentTimeMillis() + 180_000
+            );
+        }
 
         // Раздаём новые карточки всем подключённым игрокам
         for (SpyRoom.Player player : onlinePlayers) {
@@ -212,6 +257,100 @@ public class SpyGameController {
                         + ", spy=" + spy.name
                         + ", location=" + location.getName()
         );
+    }
+
+    // ШПИОН УГАДАН
+
+    @MessageMapping("/spy/{roomId}/guessed")
+    public void spyGuessed(
+            @DestinationVariable String roomId,
+            SimpMessageHeaderAccessor header
+    ) {
+        finishRound(roomId, header.getSessionId(), true);
+    }
+
+    // ШПИОН НЕ ОБНАРУЖЕН
+
+    @MessageMapping("/spy/{roomId}/not-found")
+    public void spyNotFound(
+            @DestinationVariable String roomId,
+            SimpMessageHeaderAccessor header
+    ) {
+        finishRound(roomId, header.getSessionId(), false);
+    }
+
+    // ЗАВЕРШЕНИЕ РАУНДА
+
+    private void finishRound(
+            String roomId,
+            String sessionId,
+            boolean spyGuessed
+    ) {
+        SpyRoom room = roomService.getRoom(roomId);
+
+        if (room == null || sessionId == null) {
+            return;
+        }
+
+        synchronized (room) {
+
+            // Проверяем, что команду отправил действующий ведущий
+            SpyRoom.Player host = room.getPlayers().stream()
+                    .filter(p -> p.online && sessionId.equals(p.sessionId))
+                    .findFirst()
+                    .orElse(null);
+
+            if (host == null ||
+                    !roomService.isHost(room, host.playerId)) {
+
+                System.out.println(
+                        "SPY RESULT: нет прав на завершение раунда"
+                );
+                return;
+            }
+
+            if (!room.isGameStarted()) {
+                return;
+            }
+
+            SpyRoom.Player spy = room.getPlayers().stream()
+                    .filter(p ->
+                            p.playerId.equals(room.getCurrentSpyPlayerId())
+                    )
+                    .findFirst()
+                    .orElse(null);
+
+            if (spy == null) {
+                return;
+            }
+
+            // Завершаем раунд
+            room.setGameStarted(false);
+
+            Map<String, Object> message = new HashMap<>();
+
+            message.put("type", "round_finished");
+            message.put(
+                    "result",
+                    spyGuessed ? "spy_guessed" : "spy_not_found"
+            );
+            message.put(
+                    "message",
+                    spyGuessed
+                            ? "Шпион угадан! Победа остальных игроков!"
+                            : "Шпион не обнаружен! Победа шпиона!"
+            );
+            message.put("spyName", spy.name);
+            message.put("location", room.getCurrentLocationName());
+            message.put("hostPlayerId", room.getHostPlayerId());
+            message.put("players", getPlayersList(room));
+            message.put("gameStarted", false);
+
+            messagingTemplate.convertAndSend(
+                    "/topic/spy/" + roomId,
+                    (Object) message
+            );
+        }
     }
 
     // ВЫХОД ИЗ КОМНАТЫ
@@ -258,6 +397,7 @@ public class SpyGameController {
             return;
         }
 
+        // В сообщении будут актуальный ведущий и обновлённый список игроков
         broadcastRoomState(room, "player_left");
     }
 
@@ -279,15 +419,21 @@ public class SpyGameController {
 
         message.put("type", "role_assigned");
         message.put("isSpy", isSpy);
-        message.put("location", isSpy ? "???" : room.getCurrentLocationName());
+        message.put(
+                "location",
+                isSpy ? "???" : room.getCurrentLocationName()
+        );
         message.put("timerEndTime", room.getTimerEndTime());
-        message.put("isHost", roomService.isHost(room, player.playerId));
+        message.put(
+                "isHost",
+                roomService.isHost(room, player.playerId)
+        );
+        message.put("hostPlayerId", room.getHostPlayerId());
+        message.put("gameStarted", room.isGameStarted());
         message.put("players", getPlayersList(room));
 
         sendToSession(player.sessionId, "/queue/spy", message);
     }
-
-    // ОБНОВЛЕНИЕ СОСТОЯНИЯ КОМНАТЫ
 
     private void broadcastRoomState(SpyRoom room, String type) {
 
@@ -304,6 +450,7 @@ public class SpyGameController {
         );
     }
 
+
     // СПИСОК ИГРОКОВ
 
     private List<Map<String, Object>> getPlayersList(SpyRoom room) {
@@ -315,7 +462,10 @@ public class SpyGameController {
                     data.put("playerId", player.playerId);
                     data.put("name", player.name);
                     data.put("online", player.online);
-                    data.put("isHost", roomService.isHost(room, player.playerId));
+                    data.put(
+                            "isHost",
+                            roomService.isHost(room, player.playerId)
+                    );
 
                     return data;
                 })

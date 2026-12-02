@@ -12,6 +12,8 @@
     <meta name="_csrf" th:content="${_csrf.token}">
     <meta name="_csrf_header" th:content="${_csrf.headerName}">
 
+    <link rel="stylesheet" href="/css/games/quiz.css">
+
 </head>
 
 <body class="page-with-header">
@@ -171,8 +173,10 @@
             🕵️
 
         </span>
+                        <span th:case="'QUIZ'" class="mini-game-quiz">
+            🧠
 
-
+        </span>
                         <span th:case="*" class="mini-game-art-default">
             🎮
         </span>
@@ -320,6 +324,7 @@
         card.dataset.currentGameId = gameId;
         const content = card.querySelector('.standalone-mini-game-content');
 
+
         button.disabled = true;
         button.hidden = true;
 
@@ -352,6 +357,7 @@
             const sudokuGame = content.querySelector('[data-sudoku-game]');
             const drawGame = content.querySelector('[data-draw-game]');
             const spyGame = content.querySelector('[data-spy-game]');
+            const quizGame = content.querySelector('[data-quiz-game]');
 
             if (memoryGame && typeof initializeMemoryGame === 'function') {
                 initializeMemoryGame(memoryGame);
@@ -369,6 +375,8 @@
                 initializeDrawGame(drawGame);
             } else if (spyGame && typeof initializeSpyGame === 'function') {
                 initializeSpyGame(spyGame);
+            } else if (quizGame && typeof initializeQuizGame === 'function') {
+                initializeQuizGame(quizGame);
             } else if (card.dataset.gameType?.toUpperCase() === 'WORD') {
                 content.innerHTML =
                     '<p class="mini-games-completed">Все игры пройдены</p>';
@@ -466,10 +474,13 @@
 <script src="https://cdn.jsdelivr.net/npm/stompjs@2.3.3/lib/stomp.min.js"></script>
 <script th:src="@{/js/games/mini-game-draw.js}"></script>
 <script th:src="@{/js/games/mini-game-spy.js}"></script>
+<script th:src="@{/js/games/mini-game-quiz.js}"></script>
 
 
 
 <div th:replace="~{fragments/achievement-notification :: notification}"></div>
+
+
 
 </body>
 </html>

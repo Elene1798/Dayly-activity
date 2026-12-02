@@ -127,7 +127,10 @@ function initializeSnakeGame(game) {
         direction = { x: 1, y: 0 };
         nextDirection = { x: 1, y: 0 };
         score = 3;
-        speed = 150;
+
+        // НОВОЕ: Стартовая скорость (200 мс = медленно и комфортно)
+        speed = 200;
+
         scoreEl.textContent = score;
         resultEl.textContent = "";
         spawnFood();
@@ -208,7 +211,14 @@ function initializeSnakeGame(game) {
             score++;
             scoreEl.textContent = score;
             spawnFood();
-            if (speed > 70) speed -= 3;
+
+            // НОВОЕ: Ускорение
+            // Уменьшаем задержку на 5 мс, но не быстрее 60 мс (это уже предел реакции)
+            if (speed > 60) {
+                speed -= 5;
+                // Перезапускаем цикл с новой, более быстрой скоростью
+                startLoop();
+            }
         } else {
             snake.pop();
         }

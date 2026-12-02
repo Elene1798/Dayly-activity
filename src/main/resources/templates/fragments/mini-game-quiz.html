@@ -1,0 +1,61 @@
+<div data-quiz-game
+     class="quiz-game"
+     th:attr="data-game-id=${miniGame.id},
+              data-questions-json=${quizQuestionsJson}">
+
+    <!-- Экран 1: выбор темы -->
+    <div class="quiz-screen" data-screen="topics">
+        <h3>Выбери тему</h3>
+        <div class="quiz-topics">
+            <button type="button" class="quiz-topic-btn" data-topic="FLAGS">🚩 Флаги</button>
+            <button type="button" class="quiz-topic-btn" data-topic="CAPITALS">🏛️ Столицы</button>
+            <button type="button" class="quiz-topic-btn" data-topic="TEXTS">📖 Тексты</button>
+            <button type="button" class="quiz-topic-btn" data-topic="MIXED">🎲 Ассорти</button>
+        </div>
+    </div>
+
+    <!-- Экран 2: вопрос -->
+    <div class="quiz-screen" data-screen="question" hidden>
+        <div class="quiz-header">
+            <button type="button" class="quiz-back-btn" data-action="to-topics">← К темам</button>
+            <span class="quiz-progress" data-role="progress">1 / 5</span>
+            <span class="quiz-timer" data-role="timer">30</span>
+        </div>
+        <div class="quiz-timer-bar"><div class="quiz-timer-fill" data-role="timer-fill"></div></div>
+
+        <div class="quiz-question">
+            <img data-role="image" alt="" class="quiz-image" hidden>
+            <p data-role="question-text"></p>
+        </div>
+
+        <div class="quiz-answers">
+            <button type="button" class="quiz-answer" data-role="answer"></button>
+            <button type="button" class="quiz-answer" data-role="answer"></button>
+            <button type="button" class="quiz-answer" data-role="answer"></button>
+            <button type="button" class="quiz-answer" data-role="answer"></button>
+        </div>
+
+        <p class="quiz-explanation" data-role="explanation" hidden></p>
+    </div>
+
+    <!-- Экран 3: результат -->
+    <div class="quiz-screen" data-screen="result" hidden>
+        <div class="quiz-result-card">
+            <div class="quiz-result-emoji" data-role="result-emoji">🎉</div>
+            <h3 class="quiz-result-title" data-role="result-title">Отличная игра!</h3>
+
+            <div class="quiz-result-score">
+                <span data-role="score">0</span>
+                <span class="quiz-result-score-total">/ <span data-role="total">5</span></span>
+            </div>
+
+            <p class="quiz-result-text" data-role="result-text">Ты настоящий эрудит!</p>
+
+            <div class="quiz-result-actions">
+                <button type="button" class="quiz-btn quiz-btn-primary" data-action="restart">🔄 Ещё раз</button>
+                <button type="button" class="quiz-btn quiz-btn-secondary" data-action="to-topics">📚 К темам</button>
+            </div>
+        </div>
+    </div>
+
+</div>

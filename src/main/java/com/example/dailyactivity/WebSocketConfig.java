@@ -18,6 +18,8 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
 
     @Override
     public void registerStompEndpoints(StompEndpointRegistry registry) {
-        registry.addEndpoint("/ws-draw").withSockJS();
+        registry.addEndpoint("/ws-draw")
+                .setAllowedOriginPatterns("https://daily-activity.ru", "https://www.daily-activity.ru")
+                .withSockJS();
     }
 }

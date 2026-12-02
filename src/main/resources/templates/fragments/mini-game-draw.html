@@ -1,21 +1,21 @@
-<div class="mini-game-inline draw-game"
-     data-draw-game
+<div class="mini-game-inline draw-game" data-draw-game
      th:attr="data-game-id=${miniGame.id}">
 
     <input type="hidden" class="draw-csrf-token"
            th:name="${_csrf.parameterName}"
            th:value="${_csrf.token}">
 
-    <!-- Лобби: создание и подключение -->
+    <!-- Лобби -->
     <section class="draw-lobby" data-draw-lobby>
         <p class="draw-subtitle">
-            Один рисует, второй угадывает. Проверьте, насколько хорошо вы понимаете друг друга!
+            Один рисует, остальные угадывают!
+            Соберите компанию до 6 человек и проверьте свою смекалку.
         </p>
 
         <div class="draw-lobby-card">
             <div class="draw-card-icon">✨</div>
             <h3>Создать новую игру</h3>
-            <p>Создай комнату и отправь её код другу.</p>
+            <p>Создай комнату и пригласи до пяти друзей.</p>
             <button type="button" class="button draw-primary-button"
                     data-draw-create>
                 🎮 Создать комнату
@@ -53,7 +53,7 @@
     <section class="draw-play" data-draw-play hidden>
         <header class="draw-game-header">
             <div class="draw-game-heading">
-                <span class="draw-eyebrow">DAILY ACTIVITY · DUO GAME</span>
+                <span class="draw-eyebrow">DAILY ACTIVITY · PARTY GAME</span>
                 <button type="button"
                         class="button draw-exit-button"
                         data-draw-exit>
@@ -81,22 +81,54 @@
         <div class="draw-info-grid">
             <div class="draw-info-card">
                 <span class="draw-info-label">ТВОЯ РОЛЬ</span>
-                <strong class="draw-role" data-draw-role>Художник</strong>
+                <strong class="draw-role" data-draw-role>Участник</strong>
             </div>
 
             <div class="draw-info-card draw-room-info">
                 <span class="draw-info-label">КОД КОМНАТЫ</span>
                 <div class="draw-room-code">
                     <strong data-draw-room-code>—</strong>
+
+                    <!-- ЗАМЕНИТЕ ЭТУ КНОПКУ -->
                     <button type="button"
-                            class="button secondary-button draw-copy-button"
+                            class="spy-copy-button"
                             data-draw-copy
+                            title="Скопировать код комнаты"
+                            aria-label="Скопировать код комнаты"
                             hidden>
-                        📋 Копировать
+                        <svg viewBox="0 0 24 24"
+                             width="19"
+                             height="19"
+                             fill="none"
+                             stroke="currentColor"
+                             stroke-width="2"
+                             stroke-linecap="round"
+                             stroke-linejoin="round"
+                             aria-hidden="true">
+                            <rect x="8" y="8" width="13" height="13" rx="2"></rect>
+                            <path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"></path>
+                        </svg>
                     </button>
+                </div>
+                <!-- Добавьте этот блок для текстового подтверждения -->
+                <span class="spy-copy-feedback" data-draw-copy-feedback aria-live="polite"></span>
+            </div>
+        </div>
+
+        <div class="draw-players-card">
+            <div class="draw-players-heading">
+                <strong>👥 Участники комнаты</strong>
+                <span data-draw-player-count>1/6</span>
+            </div>
+
+            <div class="draw-players-list" data-draw-players>
+                <div class="draw-player-item">
+                    <span>🎨 Игрок 1</span>
+                    <small>Художник</small>
                 </div>
             </div>
         </div>
+
 
         <div class="draw-word-banner" data-draw-word hidden>
             <span class="draw-word-icon">💡</span>
@@ -131,6 +163,7 @@
                             title="Включить или выключить ластик">
                         🩹 Ластик
                     </button>
+
                     <button type="button"
                             class="button secondary-button"
                             data-draw-clear>
@@ -152,8 +185,11 @@
                 </button>
             </div>
 
+            <!-- Угадывают все, кроме художника -->
             <div class="draw-guess" data-draw-guess-controls hidden>
-                <label for="drawGuessInput">Как думаешь, что нарисовано?</label>
+                <label for="drawGuessInput">
+                    Как думаешь, что нарисовано?
+                </label>
 
                 <div class="draw-guess-form">
                     <input type="text"
@@ -171,8 +207,10 @@
             </div>
         </div>
 
-        <p class="draw-status" data-draw-play-status aria-live="polite">
-            Ожидаем второго игрока...
+        <p class="draw-status"
+           data-draw-play-status
+           aria-live="polite">
+            Ожидаем участников...
         </p>
     </section>
 </div>

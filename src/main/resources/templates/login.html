@@ -57,27 +57,22 @@
 
 </header>
 
-<div class="container">
+<div class="container auth-container">
+    <div class="auth-card">
+        <div class="auth-header">
+            <span class="auth-icon">🔑</span>
+            <h1>Вход</h1>
+            <p class="auth-subtitle">Рады видеть вас снова!</p>
+        </div>
 
-    <h1>Вход</h1>
+        <p th:if="${error}" th:text="${error}" class="auth-error"></p>
+        <p th:if="${success}" th:text="${success}" class="auth-success"></p>
 
-    <p th:if="${error}"
-       th:text="${error}"
-       class="auth-error">
-    </p>
+        <form th:action="@{/login}" method="post" class="auth-form">
 
-    <p th:if="${success}"
-       th:text="${success}"
-       class="auth-success">
-    </p>
-
-    <form th:action="@{/login}"
-          method="post"
-          class="auth-form">
-
-        <label for="username">
-            Логин
-        </label>
+            <label for="username">
+                Логин
+            </label>
 
         <input
                 id="username"
@@ -115,19 +110,12 @@
             </label>
         </div>
 
-        <button class="button"
-                type="submit">
-            Войти
-        </button>
+            <button class="button" type="submit">Войти</button>
+        </form>
 
-    </form>
-
-    <p class="auth-link">
-        Еще нет аккаунта?
-        <a th:href="@{/register}">
-            Зарегистрируйтесь
-        </a>
-    </p>
+        <p class="auth-link">
+            Еще нет аккаунта? <a th:href="@{/register}">Зарегистрируйтесь</a>
+        </p>
 
 </div>
 

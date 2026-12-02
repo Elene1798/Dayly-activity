@@ -179,15 +179,48 @@
         </div>
 
         <!-- Кнопка старта (видна только создателю) -->
-        <div class="draw-controls" data-spy-start-controls>
-            <div class="draw-controls-row">
+
+        <!-- Управление раундом -->
+        <div class="draw-controls" data-spy-host-controls hidden>
+
+            <!-- Начало нового раунда -->
+            <div class="draw-controls-row" data-spy-start-controls hidden>
                 <button type="button"
                         class="button draw-primary-button"
                         data-spy-start>
-                    🎲 Раздать карточки
+                    🎲 Начать новый раунд
+                </button>
+            </div>
+
+            <!-- Завершение текущего раунда -->
+            <div class="draw-controls-row" data-spy-result-controls hidden>
+                <button type="button"
+                        class="button draw-primary-button"
+                        data-spy-guessed>
+                    🕵️ Шпион угадан
+                </button>
+
+                <button type="button"
+                        class="button draw-secondary-button"
+                        data-spy-not-found>
+                    🔍 Шпион не обнаружен
                 </button>
             </div>
         </div>
+
+        <!-- Результат раунда -->
+        <div class="draw-word-banner spy-result-banner"
+             data-spy-result
+             hidden
+             aria-live="polite">
+            <span class="draw-word-icon">🏆</span>
+            <div>
+                <span class="draw-info-label">РЕЗУЛЬТАТ РАУНДА</span>
+                <strong data-spy-result-message></strong>
+                <p data-spy-result-details></p>
+            </div>
+        </div>
+
 
         <p class="draw-status" data-spy-play-status aria-live="polite">
             Ожидаем игроков...

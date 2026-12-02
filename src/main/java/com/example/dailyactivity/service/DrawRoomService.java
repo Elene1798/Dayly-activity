@@ -1,9 +1,9 @@
-
 package com.example.dailyactivity.service;
 
 import com.example.dailyactivity.model.DrawRoom;
 import org.springframework.stereotype.Service;
 
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -11,8 +11,7 @@ import java.util.concurrent.ConcurrentHashMap;
 @Service
 public class DrawRoomService {
 
-    private final Map<String, DrawRoom> rooms =
-            new ConcurrentHashMap<>();
+    private final Map<String, DrawRoom> rooms = new ConcurrentHashMap<>();
 
     public DrawRoom createRoom(String creatorSessionId) {
         String roomId;
@@ -26,7 +25,9 @@ public class DrawRoomService {
         } while (rooms.containsKey(roomId));
 
         DrawRoom room = new DrawRoom(roomId);
-        room.getConnectedSessions().add(creatorSessionId);
+        room.addPlayer(creatorSessionId);
+
+        room.setPainterSessionId(creatorSessionId);
 
         rooms.put(roomId, room);
 
@@ -38,60 +39,70 @@ public class DrawRoomService {
             return null;
         }
 
-        return rooms.get(roomId.toUpperCase());
+        return rooms.get(roomId.trim().toUpperCase());
     }
 
     public void removeRoom(String roomId) {
         if (roomId != null) {
-            rooms.remove(roomId.toUpperCase());
+            rooms.remove(roomId.trim().toUpperCase());
         }
     }
 
     /**
-     * Убирает сессию из всех комнат.
-     * Возвращает ID первой найденной комнаты.
+     * Удаляет игрока из комнаты.
+     * Возвращает комнату, из которой он был удалён.
+     */
+    public DrawRoom leaveRoom(String roomId, String sessionId) {
+        DrawRoom room = getRoom(roomId);
+
+        if (room == null || sessionId == null) {
+            return null;
+        }
+
+        synchronized (room) {
+            if (!room.removePlayer(sessionId)) {
+                return null;
+            }
+
+            if (room.getPlayerCount() == 0) {
+                rooms.remove(room.getRoomId(), room);
+            }
+
+            return room;
+        }
+    }
+
+    /**
+     * Удаляет сессию из всех комнат.
+     * Используется при создании новой комнаты и отключении WebSocket.
      */
     public String leaveAllRooms(String sessionId) {
         if (sessionId == null) {
             return null;
         }
 
-        String firstRoomId = null;
-
-        for (Map.Entry<String, DrawRoom> entry : rooms.entrySet()) {
-            DrawRoom room = entry.getValue();
-
+        for (DrawRoom room : rooms.values()) {
             synchronized (room) {
-                boolean wasConnected =
-                        room.getConnectedSessions().remove(sessionId);
-
-                if (!wasConnected) {
+                if (!room.getPlayerSessionIds().contains(sessionId)) {
                     continue;
                 }
 
-                if (firstRoomId == null) {
-                    firstRoomId = room.getRoomId();
+                String roomId = room.getRoomId();
+
+                room.removePlayer(sessionId);
+
+                if (room.getPlayerCount() == 0) {
+                    rooms.remove(roomId, room);
                 }
 
-                if (sessionId.equals(room.getPainterSessionId())) {
-                    room.setPainterSessionId(null);
-                }
-
-                if (sessionId.equals(room.getGuesserSessionId())) {
-                    room.setGuesserSessionId(null);
-                }
-
-                // Инвалидируем таймер и завершаем раунд.
-                room.setRoundActive(false);
-                room.nextRoundVersion();
-                room.setCurrentWord(null);
-
-                if (room.getConnectedSessions().isEmpty()) {
-                    rooms.remove(entry.getKey(), room);
-                }
+                return roomId;
             }
         }
 
-        return firstRoomId;
+        return null;
+    }
+
+    public List<DrawRoom> getRoomsContainingPlayers() {
+        return new java.util.ArrayList<>(rooms.values());
     }
 }
