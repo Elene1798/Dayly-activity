@@ -10,7 +10,7 @@
 <div class="container">
 
     <h1>Викторина: <span th:text="${miniGame.title}">Игра</span></h1>
-    <p class="subtitle">Вопросы для викторины. Темы: флаги, столицы, тексты.</p>
+    <p class="subtitle">Вопросы для викторины. Темы: флаги, столицы, книги.</p>
 
     <div th:if="${quizError != null}" class="admin-alert admin-alert--error">
         <span th:switch="${quizError}">

@@ -3,7 +3,7 @@ package com.example.dailyactivity.model;
     public enum QuizTopic {
         FLAGS("🚩 Флаги"),
         CAPITALS("🏛️ Столицы"),
-        TEXTS("📖 Тексты");
+        TEXTS("📖 Книги");
 
         private final String label;
 

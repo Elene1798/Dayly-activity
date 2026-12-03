@@ -94,19 +94,15 @@ public class ActivityService {
 
     public Activity getRandomSurpriseActivity(Set<Long> usedIds) {
 
-        List<Activity> activities =
-                activityRepository.findAll();
+        List<Activity> activities = activityRepository.findAll();
 
         List<Activity> availableActivities = activities.stream()
-
-                // "Для двоих" не участвует в "Удиви меня"
-                .filter(activity ->
-                        !"couple".equals(activity.getCategory()))
-
-                // Не показываем уже использованные занятия
-                .filter(activity ->
-                        !usedIds.contains(activity.getId()))
-
+                // "Для двоих" не участвует в "Удиви меня" (независимо от регистра и пробелов)
+                .filter(activity -> {
+                    String cat = activity.getCategory();
+                    return cat == null || !"couple".equalsIgnoreCase(cat.trim());
+                })
+                .filter(activity -> !usedIds.contains(activity.getId()))
                 .toList();
 
         if (availableActivities.isEmpty()) {
