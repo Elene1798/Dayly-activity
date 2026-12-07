@@ -525,24 +525,26 @@ form .button {
 
 .auth-message {
     display: none;
+    opacity: 0;
+    transition: opacity 0.3s ease;
     text-align: center;
-    margin: 15px auto;
-    padding: 12px 18px;
-    max-width: 500px;
-    border-radius: 15px;
-    background: rgba(255, 255, 255, 0.9);
-    color: #555;
-    font-size: 14px;
-}
-
-.auth-message a {
-    color: #667eea;
-    font-weight: bold;
-    text-decoration: none;
+    padding: 12px;
+    margin-top: 15px;
+    background: #f0ebff;
+    border-radius: 12px;
+    color: #382273;
+    font-size: 13px;
 }
 
 .auth-message.show {
     display: block;
+    opacity: 1;
+}
+
+.auth-message a {
+    color: #6040a8;
+    font-weight: bold;
+    text-decoration: underline;
 }
 
 .favorite-card {
@@ -13289,4 +13291,118 @@ body.section-page .daily-challenge::before {
     font-size: 5rem;
     line-height: 1;
     filter: drop-shadow(0 5px 0 rgba(111, 75, 202, 0.2));
+}
+
+/* Убираем ЛЮБУЮ зеленую подсветку при клике/фокусе */
+.quiz-answer:focus,
+.quiz-answer:active,
+.quiz-answer:focus-visible,
+.quiz-answer:hover {
+    outline: none !important;
+    outline-offset: 0 !important;
+    box-shadow: none !important;
+    border-color: #d1d5db !important; /* Возвращаем серую рамку */
+    background-color: #ffffff !important; /* Возвращаем белый фон */
+}
+
+/* А это стили для правильного ответа (они должны перебивать всё) */
+.quiz-answer.is-correct {
+    background-color: #e8f5e9 !important;
+    border: 2px solid #4caf50 !important; /* Толстая зеленая рамка */
+    color: #2e7d32 !important;
+    font-weight: bold !important;
+}
+
+/* Стили для неправильного ответа */
+.quiz-answer.is-wrong {
+    background-color: #ffebee !important;
+    border: 2px solid #f44336 !important; /* Толстая красная рамка */
+    color: #c62828 !important;
+}
+
+
+/* Сама карточка (свайп) */
+.swipe-card {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: #ffffff;
+    border-radius: 20px;
+    box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+    overflow-y: auto;
+    overflow-x: hidden;
+
+    cursor: grab;
+    user-select: none;
+    transition: transform 0.3s ease, opacity 0.3s ease, filter 0.3s ease;
+
+    scrollbar-width: none;
+}
+
+.swipe-card:active {
+    cursor: grabbing;
+}
+
+/* Анимации улетания */
+.swipe-card.swiped-right {
+    transform: translateX(150%) rotate(20deg) !important;
+    opacity: 0 !important;
+}
+
+.swipe-card.swiped-left {
+    transform: translateX(-150%) rotate(-20deg) !important;
+    opacity: 0 !important;
+}
+
+/* Контейнер для свайпов */
+.swipe-container {
+    position: relative;
+    width: 100%;
+    /* Фиксируем высоту контейнера. 75vh — это 75% от высоты экрана.
+       Можно подстроить под себя (например, 600px для десктопа). */
+    height: 75vh;
+    min-height: 400px;
+    max-height: 800px;
+    max-width: 500px; /* Ограничиваем ширину, чтобы на ПК не было слишком широко */
+    margin: 20px auto;
+    perspective: 1000px;
+}
+
+/* Сама карточка */
+.swipe-card {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%; /* Карточка строго по размеру контейнера */
+    background: #ffffff;
+    border-radius: 20px;
+    box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+
+    /* ВОТ ГЛАВНОЕ: разрешаем скролл контента ВНУТРИ карточки */
+    overflow-y: auto;
+    overflow-x: hidden;
+
+    cursor: grab;
+    user-select: none;
+    transition: transform 0.3s ease, opacity 0.3s ease, filter 0.3s ease;
+
+    /* Скрываем полосу прокрутки для красоты */
+    scrollbar-width: none;
+}
+.swipe-card::-webkit-scrollbar {
+    display: none;
+}
+
+/* Внутренняя карточка (activity-card), которая лежит внутри свайпа */
+.swipe-card .activity-card {
+    background: transparent;
+    box-shadow: none;
+    padding: 20px;
+    margin: 0;
+    min-height: 100%; /* Растягиваем контент на всю высоту */
+    display: flex;
+    flex-direction: column;
 }

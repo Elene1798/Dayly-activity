@@ -3,6 +3,8 @@ package com.example.dailyactivity;
 import com.example.dailyactivity.model.ActivityCompletion;
 import com.example.dailyactivity.model.User;
 import com.example.dailyactivity.repository.*;
+import com.example.dailyactivity.service.AchievementCheckerService;
+import com.example.dailyactivity.service.AchievementService;
 import com.example.dailyactivity.service.RecommendationService;
 import org.springframework.security.core.Authentication;
 
@@ -10,12 +12,12 @@ import com.example.dailyactivity.model.Activity;
 import com.example.dailyactivity.service.ActivityService;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.*;
 
 import jakarta.servlet.http.HttpSession;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.*;
 
 @Controller
@@ -28,6 +30,10 @@ public class HomeController {
     private final FavoriteRepository favoriteRepository;
     private final DailyRecommendationRepository dailyRecommendationRepository;
     private final ActivityCompletionRepository activityCompletionRepository;
+    private final ActivityRepository activityRepository;
+    private final AchievementService achievementService;
+    private final AchievementCheckerService achievementCheckerService;
+
 
     public HomeController(
             ActivityService activityService,
@@ -36,7 +42,10 @@ public class HomeController {
             LikeRepository likeRepository,
             FavoriteRepository favoriteRepository,
             DailyRecommendationRepository dailyRecommendationRepository,
-            ActivityCompletionRepository activityCompletionRepository) {
+            ActivityCompletionRepository activityCompletionRepository,
+            ActivityRepository activityRepository,
+            AchievementService achievementService,
+            AchievementCheckerService achievementCheckerService) {
 
         this.activityService = activityService;
         this.recommendationService = recommendationService;
@@ -45,6 +54,9 @@ public class HomeController {
         this.favoriteRepository = favoriteRepository;
         this.dailyRecommendationRepository = dailyRecommendationRepository;
         this.activityCompletionRepository = activityCompletionRepository;
+        this.activityRepository = activityRepository;
+        this.achievementService = achievementService;
+        this.achievementCheckerService = achievementCheckerService;
     }
 
     @GetMapping("/")
@@ -235,6 +247,29 @@ public class HomeController {
             model.addAttribute("completed", false);
         }
 
+        List<Activity> activitiesList = activityRepository.findAll().stream()
+                .filter(a -> {
+                    String cat = a.getCategory();
+                    // Исключаем "Для двоих"
+                    return cat == null || !"couple".equalsIgnoreCase(cat.trim());
+                })
+                .toList();
+
+        if (activity != null) {
+            List<Activity> sortedList = new ArrayList<>();
+            sortedList.add(activity); // Рекомендация сверху
+
+            // Добавляем остальные, исключая дубликат
+            for (Activity a : activitiesList) {
+                if (!a.getId().equals(activity.getId())) {
+                    sortedList.add(a);
+                }
+            }
+            activitiesList = sortedList;
+        }
+
+        model.addAttribute("activitiesList", activitiesList);
+
         return "activity";
     }
 
@@ -248,240 +283,69 @@ public class HomeController {
             HttpSession session,
             Authentication authentication) {
 
-        String durationKey =
-                duration == null
-                        ? "any"
-                        : String.valueOf(duration);
+        // 1. Определяем пользователя
+        boolean loggedIn = authentication != null
+                && authentication.isAuthenticated()
+                && !"anonymousUser".equals(authentication.getPrincipal());
 
-        String locationKey =
-                location == null
-                        ? "any"
-                        : location;
-
-        String historyKey =
-                category
-                        + "|"
-                        + durationKey
-                        + "|"
-                        + locationKey;
-
-        Map<String, Set<Long>> history =
-                (Map<String, Set<Long>>) session.getAttribute(
-                        "activityHistory"
-                );
-
-        if (history == null) {
-            history = new HashMap<>();
-
-            session.setAttribute(
-                    "activityHistory",
-                    history
-            );
-        }
-
-        Set<Long> usedIds = history.computeIfAbsent(
-                historyKey,
-                key -> new HashSet<>()
-        );
-
-        /*
-         * Определяем, авторизован ли пользователь.
-         */
-        boolean loggedIn =
-                authentication != null
-                        && authentication.isAuthenticated()
-                        && !"anonymousUser".equals(
-                        authentication.getPrincipal()
-                );
-
-        /*
-         * Получаем текущего пользователя один раз.
-         */
         User currentUser = null;
-
         if (loggedIn) {
-            currentUser = userRepository
-                    .findByUsername(authentication.getName())
-                    .orElse(null);
+            currentUser = userRepository.findByUsername(authentication.getName()).orElse(null);
         }
 
-        /*
-         * ID карточек-мини-игр, которые пользователь уже
-         * успешно выполнил.
-         *
-         * Для гостя список остаётся пустым.
-         */
-        Set<Long> completedMiniGameActivityIds =
-                new HashSet<>();
-
+        // 2. Собираем ID пройденных мини-игр (для фильтрации)
+        Set<Long> completedMiniGameActivityIds = new HashSet<>();
         if (currentUser != null) {
-
-            List<ActivityCompletion> completions =
-                    activityCompletionRepository
-                            .findByUserAndSource(
-                                    currentUser,
-                                    "CARD"
-                            );
-
+            List<ActivityCompletion> completions = activityCompletionRepository.findByUserAndSource(currentUser, "CARD");
             for (ActivityCompletion completion : completions) {
-
-                Long completedActivityId =
-                        completion.getActivityId();
-
-                if (completedActivityId == null) {
-                    continue;
-                }
-
-                Activity completedActivity =
-                        activityService
-                                .getActivityById(
-                                        completedActivityId
-                                )
-                                .orElse(null);
-
-                if (completedActivity != null
-                        && completedActivity.getMiniGame() != null) {
-
-                    String gameType =
-                            completedActivity.getMiniGame().getGameType();
-
-                    /*
-                     * WORD-игры после прохождения скрываем.
-                     *
-                     * MEMORY и CROCODILE остаются доступными
-                     * для повторной игры.
-                     */
-                    if (!"MEMORY".equalsIgnoreCase(gameType)
-                            && !"CROCODILE".equalsIgnoreCase(gameType)) {
-
-                        completedMiniGameActivityIds.add(
-                                completedActivityId
-                        );
+                Long completedActivityId = completion.getActivityId();
+                if (completedActivityId != null) {
+                    Activity completedActivity = activityService.getActivityById(completedActivityId).orElse(null);
+                    if (completedActivity != null && completedActivity.getMiniGame() != null) {
+                        String gameType = completedActivity.getMiniGame().getGameType();
+                        // Скрываем только те, которые нельзя проходить повторно
+                        if (!"MEMORY".equalsIgnoreCase(gameType) && !"CROCODILE".equalsIgnoreCase(gameType)) {
+                            completedMiniGameActivityIds.add(completedActivityId);
+                        }
                     }
                 }
             }
         }
 
+        // 3. Получаем СПИСОК занятий (с учетом фильтрации)
+        List<Activity> activitiesList = activityService.getFilteredActivities(
+                category, duration, location, completedMiniGameActivityIds
+        );
+        model.addAttribute("activitiesList", activitiesList);
+
+        // 4. Находим текущее занятие для отображения
         Activity activity;
-
-        /*
-         * Если открываем конкретное занятие,
-         * например из избранного или после лайка,
-         * загружаем его непосредственно по ID.
-         */
         if (activityId != null) {
-
-            activity = activityService
-                    .getActivityById(activityId)
-                    .orElse(null);
-
+            activity = activityService.getActivityById(activityId).orElse(null);
+        } else if (!activitiesList.isEmpty()) {
+            activity = activitiesList.get(0);
         } else {
-
-            /*
-             * При случайном выборе передаём ActivityService
-             * список уже выполненных мини-игр.
-             *
-             * Обычные занятия по-прежнему могут появляться.
-             * Выполненные мини-игры авторизованного пользователя
-             * будут исключены.
-             */
-            activity = activityService.getRandomActivity(
-                    category,
-                    duration,
-                    location,
-                    usedIds,
-                    completedMiniGameActivityIds
-            );
-
-            if (activity != null) {
-                usedIds.add(activity.getId());
-            }
+            activity = null;
         }
 
-        model.addAttribute(
-                "activity",
-                activity
-        );
+        // 5. Передаем данные в модель
+        model.addAttribute("activity", activity);
+        model.addAttribute("selectedCategory", category);
+        model.addAttribute("selectedDuration", duration);
+        model.addAttribute("selectedLocation", location);
+        model.addAttribute("surprise", false);
+        model.addAttribute("randomActivity", activityId == null);
+        model.addAttribute("loggedIn", loggedIn);
 
-        model.addAttribute(
-                "selectedCategory",
-                category
-        );
-
-        model.addAttribute(
-                "selectedDuration",
-                duration
-        );
-
-        model.addAttribute(
-                "selectedLocation",
-                location
-        );
-
-        model.addAttribute(
-                "surprise",
-                false
-        );
-
-        model.addAttribute(
-                "randomActivity",
-                activityId == null
-        );
-
-        model.addAttribute(
-                "loggedIn",
-                loggedIn
-        );
-
-        if (loggedIn
-                && activity != null
-                && currentUser != null) {
-
-            model.addAttribute(
-                    "liked",
-                    likeRepository
-                            .findByUserAndActivity(
-                                    currentUser,
-                                    activity
-                            )
-                            .isPresent()
-            );
-
-            model.addAttribute(
-                    "favorite",
-                    favoriteRepository
-                            .findByUserAndActivity(
-                                    currentUser,
-                                    activity
-                            )
-                            .isPresent()
-            );
-
-            model.addAttribute(
-                    "completed",
-                    activityCompletionRepository
-                            .existsByUserAndActivityId(
-                                    currentUser,
-                                    activity.getId()
-                            )
-            );
-
+        // 6. Проверяем лайки/избранное
+        if (loggedIn && activity != null && currentUser != null) {
+            model.addAttribute("liked", likeRepository.findByUserAndActivity(currentUser, activity).isPresent());
+            model.addAttribute("favorite", favoriteRepository.findByUserAndActivity(currentUser, activity).isPresent());
+            model.addAttribute("completed", activityCompletionRepository.existsByUserAndActivityId(currentUser, activity.getId()));
         } else {
-
-            model.addAttribute(
-                    "liked",
-                    false
-            );
-
-            model.addAttribute(
-                    "favorite",
-                    false
-            );
-
-            model.addAttribute(
-                    "completed",
-                    false
-            );
+            model.addAttribute("liked", false);
+            model.addAttribute("favorite", false);
+            model.addAttribute("completed", false);
         }
 
         return "activity";
@@ -491,4 +355,72 @@ public class HomeController {
     public String privacy() {
         return "privacy";
     }
+
+    @GetMapping("/api/activities/swipe")
+    @ResponseBody
+    public List<Activity> getActivitiesForSwipe(
+            @RequestParam String category,
+            @RequestParam(required = false) Integer duration,
+            @RequestParam(required = false) String location,
+            HttpSession session) {
+
+        // Получаем все занятия нужной категории из репозитория
+        List<Activity> activities = activityRepository.findByCategory(category);
+
+        // Применяем фильтры (время и место)
+        List<Activity> filtered = activities.stream()
+                .filter(a -> duration == null || a.getDuration() <= duration)
+                .filter(a -> location == null || "anywhere".equals(location) || location.equals(a.getLocation()))
+                .toList();
+
+        // (Опционально) Можно перемешать список, чтобы каждый раз был разный порядок
+        List<Activity> shuffled = new ArrayList<>(filtered);
+        Collections.shuffle(shuffled);
+
+        return shuffled;
+    }
+
+    @PostMapping("/activity/{id}/toggle-complete")
+    @ResponseBody
+    public String toggleComplete(
+            @PathVariable Long id,
+            Authentication authentication) {
+
+        // 1. Проверка авторизации
+        if (authentication == null || !authentication.isAuthenticated() || "anonymousUser".equals(authentication.getPrincipal())) {
+            return "AUTH_REQUIRED";
+        }
+
+        User user = userRepository.findByUsername(authentication.getName()).orElse(null);
+        if (user == null) return "AUTH_REQUIRED";
+
+        Activity activity = activityService.getActivityById(id).orElse(null);
+        if (activity == null) return "ERROR";
+
+        // 2. Проверяем, есть ли уже отметка о выполнении для этой карточки
+        // (используем ваш репозиторий, метод может называться чуть иначе)
+        var existingCompletion = activityCompletionRepository
+                .findFirstByUserAndActivityIdAndSourceOrderByCompletedAtDesc(user, id, "CARD");
+
+        if (existingCompletion.isPresent()) {
+            // Если есть — удаляем (снимаем галочку)
+            activityCompletionRepository.delete(existingCompletion.get());
+            return "UNCOMPLETED";
+        } else {
+            // Если нет — создаем новую (ставим галочку)
+            ActivityCompletion completion = new ActivityCompletion(
+                    user,
+                    activity,
+                    LocalDateTime.now(),
+                    "CARD",
+                    null
+            );
+            activityCompletionRepository.save(completion);
+
+            achievementCheckerService.checkCompletionAchievements(user);
+
+            return "COMPLETED";
+        }
+    }
 }
+

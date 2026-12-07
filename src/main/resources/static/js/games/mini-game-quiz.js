@@ -200,7 +200,10 @@
 
         function revealCorrect(q) {
             el.answerButtons.forEach(b => {
-                if (b.dataset.correct === 'true') b.classList.add('is-correct');
+                // Сравниваем текст кнопки с правильным ответом
+                if (b.textContent.trim() === q.correct.trim()) {
+                    b.classList.add('is-correct');
+                }
             });
             if (q.explanation) {
                 el.explanation.textContent = q.explanation;
@@ -214,13 +217,28 @@
             stopTimer();
             lockAnswers();
 
-            const isCorrect = btn.dataset.correct === 'true';
+            const selectedAnswer = btn.textContent.trim();
+            const isCorrect = selectedAnswer === q.correct.trim();
+
             if (isCorrect) {
                 btn.classList.add('is-correct');
                 state.score++;
             } else {
                 btn.classList.add('is-wrong');
-                revealCorrect(q);
+                revealCorrect(q); // Подсветит правильный ответ зеленым
+            }
+
+            // Сохранение правильного ответа
+            if (isCorrect) {
+                const csrfInput = document.querySelector('input[name="_csrf"]');
+                const formData = new FormData();
+                formData.append("questionId", q.id);
+                if (csrfInput) formData.append(csrfInput.name, csrfInput.value);
+
+                fetch('/mini-game/quiz/save-correct-answer', {
+                    method: 'POST',
+                    body: formData
+                }).catch(err => console.error(err));
             }
 
             setTimeout(nextQuestion, 1500);

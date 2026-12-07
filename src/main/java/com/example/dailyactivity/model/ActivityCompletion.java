@@ -42,22 +42,10 @@ public class ActivityCompletion {
     @JoinColumn(name = "user_id", nullable = false)
     private User user;
 
-    /*
-     * ID занятия сохраняем как число, без внешнего ключа.
-     * Благодаря этому история не зависит от того,
-     * существует ли занятие в таблице activities сейчас.
-     *
-     * Для адвент-активностей здесь будет NULL,
-     * потому что у адвента нет записи в activities.
-     */
+
     @Column(name = "activity_id")
     private Long activityId;
 
-    /*
-     * Снимок данных на момент выполнения.
-     * Если название или описание занятия изменится,
-     * старая запись в календаре останется прежней.
-     */
     @Column(name = "snapshot_title", nullable = false, length = 2000)
     private String snapshotTitle;
 

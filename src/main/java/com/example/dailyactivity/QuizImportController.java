@@ -20,7 +20,9 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 @Controller
 @RequestMapping("/admin/mini-game/{id}/quiz")
@@ -43,7 +45,8 @@ public class QuizImportController {
                 + "topic;question;correct;wrong1;wrong2;wrong3;imageUrl;explanation\r\n"
                 + "FLAGS;Флаг какой страны — белое полотно с красным кругом?;Япония;Китай;Корея;Вьетнам;;Красный круг — символ солнца\r\n"
                 + "CAPITALS;Столица Австралии?;Канберра;Сидней;Мельбурн;Перт;;\r\n"
-                + "TEXTS;Кто написал «Войну и мир»?;Лев Толстой;Достоевский;Чехов;Тургенев;;\r\n";
+                + "TEXTS;Кто написал «Войну и мир»?;Лев Толстой;Достоевский;Чехов;Тургенев;;\r\n"
+                + "NATURE;Какое животное является самым крупным на планете Земля?;Синий кит;Африканский слон;Жираф;Белая акула;;Синий кит может достигать длины 30 метров.\r\n";
 
         return ResponseEntity.ok()
                 .header(HttpHeaders.CONTENT_DISPOSITION,
@@ -76,9 +79,9 @@ public class QuizImportController {
         int added = 0;
         List<String> errors = new ArrayList<>();
 
-        try (Reader reader = new InputStreamReader(
-                file.getInputStream(), StandardCharsets.UTF_8)) {
+        try (Reader reader = new InputStreamReader(file.getInputStream(), StandardCharsets.UTF_8)) {
 
+            // Настраиваем парсер: очищаем заголовки от пробелов и BOM
             CSVFormat format = CSVFormat.DEFAULT.builder()
                     .setHeader()
                     .setSkipHeaderRecord(true)
@@ -88,23 +91,31 @@ public class QuizImportController {
                     .build();
 
             try (CSVParser parser = format.parse(reader)) {
+                // Исправляем заголовки, если в них затесались пробелы или BOM
+                Map<String, Integer> headerMap = parser.getHeaderMap();
+                Map<String, Integer> cleanHeaderMap = new HashMap<>();
+                for (Map.Entry<String, Integer> entry : headerMap.entrySet()) {
+                    String cleanKey = entry.getKey().replace("\uFEFF", "").trim();
+                    cleanHeaderMap.put(cleanKey, entry.getValue());
+                }
+
                 int rowNum = 1;
                 for (CSVRecord rec : parser) {
                     rowNum++;
 
-                    String topicStr = safeGet(rec, "topic");
-                    String question = safeGet(rec, "question");
-                    String correct = safeGet(rec, "correct");
+                    // Берем значения по очищенным ключам
+                    String topicStr = safeGet(rec, cleanHeaderMap, "topic");
+                    String question = safeGet(rec, cleanHeaderMap, "question");
+                    String correct = safeGet(rec, cleanHeaderMap, "correct");
 
-                    if (question == null || question.isBlank()
-                            || correct == null || correct.isBlank()) {
+                    if (question == null || question.isBlank() || correct == null || correct.isBlank()) {
                         errors.add("Строка " + rowNum + ": пустой вопрос или правильный ответ");
                         continue;
                     }
 
                     QuizTopic topic;
                     try {
-                        topic = QuizTopic.valueOf(topicStr.toUpperCase());
+                        topic = QuizTopic.valueOf(topicStr.toUpperCase().trim());
                     } catch (Exception e) {
                         errors.add("Строка " + rowNum + ": неизвестная тема «" + topicStr + "»");
                         continue;
@@ -115,19 +126,21 @@ public class QuizImportController {
                         continue;
                     }
 
-                    QuizQuestion q = new QuizQuestion(miniGame, topic,
-                            question.trim(), correct.trim());
-                    q.setWrong1(blankToNull(safeGet(rec, "wrong1")));
-                    q.setWrong2(blankToNull(safeGet(rec, "wrong2")));
-                    q.setWrong3(blankToNull(safeGet(rec, "wrong3")));
-                    q.setImageUrl(blankToNull(safeGet(rec, "imageUrl")));
-                    q.setExplanation(blankToNull(safeGet(rec, "explanation")));
+                    QuizQuestion q = new QuizQuestion(miniGame, topic, question.trim(), correct.trim());
+                    q.setWrong1(blankToNull(safeGet(rec, cleanHeaderMap, "wrong1")));
+                    q.setWrong2(blankToNull(safeGet(rec, cleanHeaderMap, "wrong2")));
+                    q.setWrong3(blankToNull(safeGet(rec, cleanHeaderMap, "wrong3")));
+                    q.setImageUrl(blankToNull(safeGet(rec, cleanHeaderMap, "imageUrl")));
+                    q.setExplanation(blankToNull(safeGet(rec, cleanHeaderMap, "explanation")));
 
                     quizQuestionService.save(q, null);
                     added++;
                 }
             }
         } catch (Exception e) {
+            // ВЫВОДИМ ОШИБКУ В КОНСОЛЬ, ЧТОБЫ ПОНЯТЬ ПРИЧИНУ
+            System.err.println("!!! ОШИБКА ПАРСИНГА CSV !!!");
+            e.printStackTrace();
             ra.addAttribute("quizError", "parse-error");
             return "redirect:/admin/mini-game/" + id + "/quiz";
         }
@@ -138,6 +151,15 @@ public class QuizImportController {
             ra.addFlashAttribute("importErrors", errors);
         }
         return "redirect:/admin/mini-game/" + id + "/quiz";
+    }
+
+    // Обновленный метод safeGet, который работает с очищенной картой заголовков
+    private String safeGet(CSVRecord rec, Map<String, Integer> headerMap, String col) {
+        Integer index = headerMap.get(col);
+        if (index != null && index < rec.size()) {
+            return rec.get(index);
+        }
+        return null;
     }
 
     private String safeGet(CSVRecord rec, String col) {

@@ -167,12 +167,49 @@ public class MiniGameController {
         if ("QUIZ".equalsIgnoreCase(miniGame.getGameType())) {
             List<QuizQuestion> questions = quizQuestionService.findActiveByMiniGame(miniGame);
 
-            // Превращаем в DTO (чтобы избежать ошибок с Hibernate)
-            List<QuizQuestionDto> dtoList = questions.stream()
+            // 1. Получаем список ID уже пройденных вопросов (если пользователь авторизован)
+            List<Long> completedIds = new ArrayList<>();
+            if (authentication != null && authentication.isAuthenticated()
+                    && !"anonymousUser".equals(authentication.getPrincipal())) {
+                User user = userRepository.findByUsername(authentication.getName()).orElse(null);
+                if (user != null) {
+                    // Предполагаем, что вы сохраняете прогресс квиза в MiniGameTaskCompletion
+                    completedIds = miniGameTaskCompletionRepository
+                            .findCompletedTaskIdsByUserAndMiniGame(user, miniGame);
+                }
+            }
+
+            // 2. Фильтруем: оставляем только те, которые еще не проходили
+            final List<Long> finalCompletedIds = completedIds;
+            List<QuizQuestion> unplayedQuestions = questions.stream()
+                    .filter(q -> !finalCompletedIds.contains(q.getId()))
+                    .toList();
+
+            // 3. Если непройденных меньше 5, сбрасываем прогресс (берем все вопросы)
+            // Или можно добирать случайными из пройденных. Здесь логика "пока не закончатся все".
+            List<QuizQuestion> questionsToPlay = unplayedQuestions;
+            if (questionsToPlay.size() < 5) {
+                // Если осталось мало, можно добавить часть пройденных, чтобы набрать 5.
+                // Или, если хотите честный сброс:
+                if (questionsToPlay.isEmpty()) {
+                    questionsToPlay = questions; // Если всё прошли, начинаем заново
+                } else {
+                    // Добираем недостающие из пройденных (опционально)
+                    List<QuizQuestion> extra = questions.stream()
+                            .filter(q -> finalCompletedIds.contains(q.getId()))
+                            .limit(5 - questionsToPlay.size())
+                            .toList();
+                    List<QuizQuestion> combined = new ArrayList<>(questionsToPlay);
+                    combined.addAll(extra);
+                    questionsToPlay = combined;
+                }
+            }
+
+            // 4. Сериализуем в JSON (отправляем на фронт)
+            List<QuizQuestionDto> dtoList = questionsToPlay.stream()
                     .map(QuizQuestionDto::from)
                     .toList();
 
-            // Сериализуем в JSON-строку прямо здесь
             String jsonQuestions = "[]";
             try {
                 com.fasterxml.jackson.databind.ObjectMapper mapper = new com.fasterxml.jackson.databind.ObjectMapper();
@@ -181,7 +218,6 @@ public class MiniGameController {
                 e.printStackTrace();
             }
 
-            // Передаем УЖЕ СТРОКУ в модель
             model.addAttribute("quizQuestionsJson", jsonQuestions);
             model.addAttribute("miniGame", miniGame);
             model.addAttribute("activityId", activityId);
@@ -1081,6 +1117,49 @@ public class MiniGameController {
         snakeSettingsRepository.save(settings);
 
         return "SUCCESS";
+    }
+
+    @PostMapping("/quiz/save-correct-answer")
+    @ResponseBody
+    public String saveQuizCorrectAnswer(
+            @RequestParam Long questionId,
+            Authentication authentication
+    ) {
+        // 1. Проверяем, что пользователь авторизован
+        if (authentication == null
+                || !authentication.isAuthenticated()
+                || "anonymousUser".equals(authentication.getPrincipal())) {
+            return "AUTH_REQUIRED";
+        }
+
+        User user = userRepository
+                .findByUsername(authentication.getName())
+                .orElse(null);
+
+        if (user == null) {
+            return "AUTH_REQUIRED";
+        }
+
+        // 2. Ищем вопрос в базе
+        MiniGameTask task = miniGameTaskService.findById(questionId);
+        if (task == null) {
+            return "ERROR";
+        }
+
+        // 3. Проверяем, не сохранен ли уже этот вопрос для этого юзера
+        if (miniGameTaskCompletionRepository.existsByUserAndTask_Id(user, questionId)) {
+            return "ALREADY_SAVED";
+        }
+
+        // 4. Сохраняем
+        try {
+            MiniGameTaskCompletion completion = new MiniGameTaskCompletion(user, task, LocalDateTime.now());
+            miniGameTaskCompletionRepository.save(completion);
+            return "SUCCESS";
+        } catch (Exception e) {
+            e.printStackTrace();
+            return "ERROR";
+        }
     }
 
 }

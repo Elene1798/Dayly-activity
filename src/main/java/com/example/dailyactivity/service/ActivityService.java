@@ -149,6 +149,42 @@ public class ActivityService {
         return activityRepository.save(activity);
     }
 
+    public List<Activity> getFilteredActivities(
+            String category,
+            Integer maxDuration,
+            String location,
+            Set<Long> completedMiniGameActivityIds) {
+
+        // 1. Получаем все занятия нужной категории
+        List<Activity> activities = activityRepository.findByCategory(category);
+
+        // 2. Применяем фильтры
+        return activities.stream()
+                // Фильтр по времени
+                .filter(activity -> maxDuration == null
+                        || activity.getDuration() <= maxDuration)
+
+                // Фильтр по месту
+                .filter(activity -> location == null
+                        || "anywhere".equals(location)
+                        || location.equals(activity.getLocation()))
+
+                .filter(activity -> {
+                    if (activity.getMiniGame() == null) {
+                        return true; // Обычные занятия оставляем
+                    }
+                    String gameType = activity.getMiniGame().getGameType();
+                    // MEMORY и CROCODILE можно проходить повторно, их оставляем
+                    if ("MEMORY".equalsIgnoreCase(gameType) || "CROCODILE".equalsIgnoreCase(gameType)) {
+                        return true;
+                    }
+                    // Остальные (WORD, PUZZLE, QUIZ и т.д.) скрываем, если они в списке пройденных
+                    return !completedMiniGameActivityIds.contains(activity.getId());
+                })
+
+                .toList();
+    }
+
     /**
      * Удаляет активность и её картинку.
      */
