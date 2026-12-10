@@ -13320,6 +13320,18 @@ body.section-page .daily-challenge::before {
     color: #c62828 !important;
 }
 
+/* Контейнер для свайпов */
+.swipe-container {
+    position: relative;
+    width: 100%;
+    height: 75vh; /* fallback для старых браузеров */
+    height: 75dvh; /* для современных мобильных браузеров (iPhone) */
+    min-height: 400px;
+    max-height: 800px;
+    max-width: 500px;
+    margin: 20px auto;
+    perspective: 1000px;
+}
 
 /* Сама карточка (свайп) */
 .swipe-card {
@@ -13331,6 +13343,8 @@ body.section-page .daily-challenge::before {
     background: #ffffff;
     border-radius: 20px;
     box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+
+    /* Прокрутка внутри карточки */
     overflow-y: auto;
     overflow-x: hidden;
 
@@ -13338,7 +13352,16 @@ body.section-page .daily-challenge::before {
     user-select: none;
     transition: transform 0.3s ease, opacity 0.3s ease, filter 0.3s ease;
 
+    /* Скрываем полосу прокрутки для красоты */
     scrollbar-width: none;
+
+    /* ЖЕСТКО УБИРАЕМ ЛЮБУЮ ОБВОДКУ (для iPhone в том числе) */
+    outline: none !important;
+    -webkit-tap-highlight-color: transparent; /* Убирает синюю/черную вспышку при тапе на iOS */
+}
+
+.swipe-card::-webkit-scrollbar {
+    display: none;
 }
 
 .swipe-card:active {
@@ -13356,53 +13379,65 @@ body.section-page .daily-challenge::before {
     opacity: 0 !important;
 }
 
-/* Контейнер для свайпов */
-.swipe-container {
-    position: relative;
-    width: 100%;
-    /* Фиксируем высоту контейнера. 75vh — это 75% от высоты экрана.
-       Можно подстроить под себя (например, 600px для десктопа). */
-    height: 75vh;
-    min-height: 400px;
-    max-height: 800px;
-    max-width: 500px; /* Ограничиваем ширину, чтобы на ПК не было слишком широко */
-    margin: 20px auto;
-    perspective: 1000px;
-}
-
-/* Сама карточка */
-.swipe-card {
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 100%; /* Карточка строго по размеру контейнера */
-    background: #ffffff;
-    border-radius: 20px;
-    box-shadow: 0 10px 25px rgba(0,0,0,0.1);
-
-    /* ВОТ ГЛАВНОЕ: разрешаем скролл контента ВНУТРИ карточки */
-    overflow-y: auto;
-    overflow-x: hidden;
-
-    cursor: grab;
-    user-select: none;
-    transition: transform 0.3s ease, opacity 0.3s ease, filter 0.3s ease;
-
-    /* Скрываем полосу прокрутки для красоты */
-    scrollbar-width: none;
-}
-.swipe-card::-webkit-scrollbar {
-    display: none;
-}
-
 /* Внутренняя карточка (activity-card), которая лежит внутри свайпа */
 .swipe-card .activity-card {
     background: transparent;
     box-shadow: none;
     padding: 20px;
     margin: 0;
-    min-height: 100%; /* Растягиваем контент на всю высоту */
+    min-height: 100%;
     display: flex;
     flex-direction: column;
+    outline: none !important;
+}
+
+/* Убираем стандартную обводку при фокусе у ВСЕХ элементов внутри карточки */
+.swipe-card *:focus,
+.swipe-card button:focus,
+.swipe-card a:focus,
+.swipe-card input:focus,
+.swipe-card textarea:focus {
+    outline: none !important;
+    box-shadow: none !important;
+    -webkit-tap-highlight-color: transparent;
+}
+
+/* ГЛОБАЛЬНОЕ УДАЛЕНИЕ ВСПЫШЕК (для тач-устройств) */
+* {
+    -webkit-tap-highlight-color: transparent !important;
+}
+
+/* Убираем обводку ТОЛЬКО для карточек и их содержимого */
+.swipe-card,
+.swipe-card *,
+.swipe-container,
+.swipe-container * {
+    outline: none !important;
+}
+
+/* НО оставляем обводку для полей ввода в формах (чтобы было видно, куда вводишь) */
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible {
+    outline: 2px solid #6040a8 !important;
+    outline-offset: 2px;
+}
+
+.end-message {
+    text-align: center;
+    padding: 40px 20px;
+    background: white;
+    border-radius: 20px;
+    box-shadow: 0 4px 15px rgba(0,0,0,0.05);
+    color: #382273; /* Твой фирменный фиолетовый цвет */
+}
+
+.end-message h2 {
+    margin-bottom: 10px;
+    color: #382273;
+}
+
+.end-message p {
+    color: #666;
+    margin-bottom: 20px;
 }

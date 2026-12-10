@@ -1,7 +1,8 @@
 <div data-quiz-game
      class="quiz-game"
      th:attr="data-game-id=${miniGame.id},
-              data-questions-json=${quizQuestionsJson}">
+              data-questions-json=${quizQuestionsJson},
+              data-completed-question-ids=${quizCompletedQuestionIds}">
 
     <!-- Экран 1: выбор темы -->
     <div class="quiz-screen" data-screen="topics">
@@ -11,6 +12,10 @@
             <button type="button" class="quiz-topic-btn" data-topic="CAPITALS">🏛️ Столицы</button>
             <button type="button" class="quiz-topic-btn" data-topic="TEXTS">📖 Книги</button>
             <button type="button" class="quiz-topic-btn" data-topic="NATURE">🌿 Природа</button>
+            <button type="button" class="quiz-topic-btn" data-topic="MUSIC">🎵 Музыка</button>
+            <button type="button" class="quiz-topic-btn" data-topic="SPORT">⚽ Спорт</button>
+            <button type="button" class="quiz-topic-btn" data-topic="CARTOONS">📺 Мультфильмы</button>
+            <button type="button" class="quiz-topic-btn" data-topic="MOVIES">🎬 Фильмы и сериалы</button>
             <button type="button" class="quiz-topic-btn" data-topic="MIXED">🎲 Ассорти</button>
         </div>
     </div>

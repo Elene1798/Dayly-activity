@@ -486,8 +486,12 @@
                 }, 300);
             }
 
-            acceptBtn?.addEventListener("click", () => hideBanner("accepted"));
-            declineBtn?.addEventListener("click", () => hideBanner("declined"));
+            if (acceptBtn) {
+                acceptBtn.addEventListener("click", () => hideBanner("accepted"));
+            }
+            if (declineBtn) {
+                declineBtn.addEventListener("click", () => hideBanner("declined"));
+            }
         })();
     </script>
 

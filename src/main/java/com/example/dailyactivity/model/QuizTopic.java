@@ -5,6 +5,10 @@ public enum QuizTopic {
     CAPITALS("🏛️ Столицы"),
     TEXTS("📖 Книги"),
     NATURE("🌿 Природа"),
+    SPORT("⚽ Спорт"),
+    MUSIC("🎵 Музыка"),
+    CARTOONS("📺 Мультфильмы"),
+    MOVIES("🎬 Фильмы и сериалы"),
     MIXED("🎲 Ассорти");
 
     private final String label;

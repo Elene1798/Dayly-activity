@@ -37,6 +37,8 @@ public class MiniGameController {
     private final SudokuRecordRepository sudokuRecordRepository;
     private final SnakeSettingsRepository snakeSettingsRepository;
     private final QuizQuestionService quizQuestionService;
+    private final QuizQuestionCompletionRepository quizQuestionCompletionRepository;
+    private final QuizProgressService quizProgressService;
 
 
     public MiniGameController(
@@ -52,7 +54,9 @@ public class MiniGameController {
             PuzzleCompletionRepository puzzleCompletionRepository,
             SudokuRecordRepository sudokuRecordRepository,
             SnakeSettingsRepository snakeSettingsRepository,
-            QuizQuestionService quizQuestionService
+            QuizQuestionService quizQuestionService,
+            QuizQuestionCompletionRepository quizQuestionCompletionRepository,
+            QuizProgressService quizProgressService
     ) {
         this.miniGameService = miniGameService;
         this.miniGameTaskService = miniGameTaskService;
@@ -67,6 +71,8 @@ public class MiniGameController {
         this.sudokuRecordRepository = sudokuRecordRepository;
         this.snakeSettingsRepository = snakeSettingsRepository;
         this.quizQuestionService = quizQuestionService;
+        this.quizQuestionCompletionRepository = quizQuestionCompletionRepository;
+        this.quizProgressService = quizProgressService;
     }
 
     @GetMapping("/{id}")
@@ -164,56 +170,27 @@ public class MiniGameController {
             return "fragments/mini-game-spy";
         }
 
+
+
         if ("QUIZ".equalsIgnoreCase(miniGame.getGameType())) {
-            List<QuizQuestion> questions = quizQuestionService.findActiveByMiniGame(miniGame);
 
-            // 1. Получаем список ID уже пройденных вопросов (если пользователь авторизован)
-            List<Long> completedIds = new ArrayList<>();
-            if (authentication != null && authentication.isAuthenticated()
-                    && !"anonymousUser".equals(authentication.getPrincipal())) {
-                User user = userRepository.findByUsername(authentication.getName()).orElse(null);
-                if (user != null) {
-                    // Предполагаем, что вы сохраняете прогресс квиза в MiniGameTaskCompletion
-                    completedIds = miniGameTaskCompletionRepository
-                            .findCompletedTaskIdsByUserAndMiniGame(user, miniGame);
-                }
-            }
+            // Викторина использует QuizQuestion,
+            // а не MiniGameTaskCompletion.
+            List<QuizQuestion> questions =
+                    quizQuestionService.findActiveByMiniGame(miniGame);
 
-            // 2. Фильтруем: оставляем только те, которые еще не проходили
-            final List<Long> finalCompletedIds = completedIds;
-            List<QuizQuestion> unplayedQuestions = questions.stream()
-                    .filter(q -> !finalCompletedIds.contains(q.getId()))
-                    .toList();
-
-            // 3. Если непройденных меньше 5, сбрасываем прогресс (берем все вопросы)
-            // Или можно добирать случайными из пройденных. Здесь логика "пока не закончатся все".
-            List<QuizQuestion> questionsToPlay = unplayedQuestions;
-            if (questionsToPlay.size() < 5) {
-                // Если осталось мало, можно добавить часть пройденных, чтобы набрать 5.
-                // Или, если хотите честный сброс:
-                if (questionsToPlay.isEmpty()) {
-                    questionsToPlay = questions; // Если всё прошли, начинаем заново
-                } else {
-                    // Добираем недостающие из пройденных (опционально)
-                    List<QuizQuestion> extra = questions.stream()
-                            .filter(q -> finalCompletedIds.contains(q.getId()))
-                            .limit(5 - questionsToPlay.size())
-                            .toList();
-                    List<QuizQuestion> combined = new ArrayList<>(questionsToPlay);
-                    combined.addAll(extra);
-                    questionsToPlay = combined;
-                }
-            }
-
-            // 4. Сериализуем в JSON (отправляем на фронт)
-            List<QuizQuestionDto> dtoList = questionsToPlay.stream()
+            List<QuizQuestionDto> dtoList = questions.stream()
                     .map(QuizQuestionDto::from)
                     .toList();
 
             String jsonQuestions = "[]";
+
             try {
-                com.fasterxml.jackson.databind.ObjectMapper mapper = new com.fasterxml.jackson.databind.ObjectMapper();
+                com.fasterxml.jackson.databind.ObjectMapper mapper =
+                        new com.fasterxml.jackson.databind.ObjectMapper();
+
                 jsonQuestions = mapper.writeValueAsString(dtoList);
+
             } catch (Exception e) {
                 e.printStackTrace();
             }
@@ -224,6 +201,8 @@ public class MiniGameController {
 
             return "fragments/mini-game-quiz";
         }
+
+
 
         List<MiniGameTask> tasks;
 
@@ -1119,13 +1098,14 @@ public class MiniGameController {
         return "SUCCESS";
     }
 
+
     @PostMapping("/quiz/save-correct-answer")
     @ResponseBody
     public String saveQuizCorrectAnswer(
             @RequestParam Long questionId,
             Authentication authentication
     ) {
-        // 1. Проверяем, что пользователь авторизован
+
         if (authentication == null
                 || !authentication.isAuthenticated()
                 || "anonymousUser".equals(authentication.getPrincipal())) {
@@ -1140,26 +1120,127 @@ public class MiniGameController {
             return "AUTH_REQUIRED";
         }
 
-        // 2. Ищем вопрос в базе
-        MiniGameTask task = miniGameTaskService.findById(questionId);
-        if (task == null) {
+        // Ищем именно вопрос викторины, а не MiniGameTask!
+        QuizQuestion question =
+                quizQuestionService.findById(questionId);
+
+        if (question == null || !question.isActive()) {
             return "ERROR";
         }
 
-        // 3. Проверяем, не сохранен ли уже этот вопрос для этого юзера
-        if (miniGameTaskCompletionRepository.existsByUserAndTask_Id(user, questionId)) {
+        if (quizQuestionCompletionRepository
+                .existsByUserAndQuestion_Id(user, questionId)) {
             return "ALREADY_SAVED";
         }
 
-        // 4. Сохраняем
         try {
-            MiniGameTaskCompletion completion = new MiniGameTaskCompletion(user, task, LocalDateTime.now());
-            miniGameTaskCompletionRepository.save(completion);
+            QuizQuestionCompletion completion =
+                    new QuizQuestionCompletion(
+                            user,
+                            question,
+                            LocalDateTime.now()
+                    );
+
+            quizQuestionCompletionRepository.save(completion);
+
             return "SUCCESS";
+
+        } catch (org.springframework.dao.DataIntegrityViolationException e) {
+            // Защита от повторного сохранения при одновременных запросах.
+            return "ALREADY_SAVED";
+
         } catch (Exception e) {
             e.printStackTrace();
             return "ERROR";
         }
+    }
+
+    @PostMapping("/quiz/start")
+    @ResponseBody
+    public String startQuiz(
+            @RequestParam Long miniGameId,
+            @RequestParam String topic,
+            @RequestParam List<Long> questionIds,
+            Authentication authentication
+    ) {
+        if (authentication == null
+                || !authentication.isAuthenticated()
+                || "anonymousUser".equals(authentication.getPrincipal())) {
+            return "AUTH_REQUIRED";
+        }
+
+        User user = userRepository
+                .findByUsername(authentication.getName())
+                .orElse(null);
+
+        if (user == null) {
+            return "AUTH_REQUIRED";
+        }
+
+        try {
+            return quizProgressService.startAttempt(
+                    user,
+                    miniGameId,
+                    topic,
+                    questionIds
+            );
+        } catch (IllegalArgumentException e) {
+            return "ERROR";
+        }
+    }
+
+    @PostMapping("/quiz/answer")
+    @ResponseBody
+    public String saveQuizAnswer(
+            @RequestParam String attemptToken,
+            @RequestParam Long questionId,
+            @RequestParam(required = false, defaultValue = "") String selectedAnswer,
+            Authentication authentication
+    ) {
+        if (authentication == null
+                || !authentication.isAuthenticated()
+                || "anonymousUser".equals(authentication.getPrincipal())) {
+            return "AUTH_REQUIRED";
+        }
+
+        User user = userRepository
+                .findByUsername(authentication.getName())
+                .orElse(null);
+
+        if (user == null) {
+            return "AUTH_REQUIRED";
+        }
+
+        return quizProgressService.answer(
+                user,
+                attemptToken,
+                questionId,
+                selectedAnswer
+        );
+    }
+
+
+    @PostMapping("/quiz/finish")
+    @ResponseBody
+    public String finishQuiz(
+            @RequestParam String attemptToken,
+            Authentication authentication
+    ) {
+        if (authentication == null
+                || !authentication.isAuthenticated()
+                || "anonymousUser".equals(authentication.getPrincipal())) {
+            return "AUTH_REQUIRED";
+        }
+
+        User user = userRepository
+                .findByUsername(authentication.getName())
+                .orElse(null);
+
+        if (user == null) {
+            return "AUTH_REQUIRED";
+        }
+
+        return quizProgressService.finishAttempt(user, attemptToken);
     }
 
 }

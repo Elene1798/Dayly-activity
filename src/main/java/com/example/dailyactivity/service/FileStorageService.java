@@ -30,6 +30,7 @@ public class FileStorageService {
             Files.createDirectories(rootPath.resolve("puzzles"));
             Files.createDirectories(rootPath.resolve("advent"));
             Files.createDirectories(rootPath.resolve("activities"));
+            Files.createDirectories(rootPath.resolve("quiz"));
         } catch (IOException e) {
             throw new IllegalStateException(
                     "Не удалось создать папки для загрузок", e

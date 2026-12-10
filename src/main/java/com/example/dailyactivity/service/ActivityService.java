@@ -10,10 +10,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
-import java.util.List;
-import java.util.Optional;
-import java.util.Random;
-import java.util.Set;
+import java.util.*;
 
 @Service
 public class ActivityService {
@@ -155,34 +152,26 @@ public class ActivityService {
             String location,
             Set<Long> completedMiniGameActivityIds) {
 
-        // 1. Получаем все занятия нужной категории
         List<Activity> activities = activityRepository.findByCategory(category);
 
-        // 2. Применяем фильтры
-        return activities.stream()
-                // Фильтр по времени
-                .filter(activity -> maxDuration == null
-                        || activity.getDuration() <= maxDuration)
-
-                // Фильтр по месту
+        List<Activity> filtered = activities.stream()
+                .filter(activity -> maxDuration == null || activity.getDuration() <= maxDuration)
                 .filter(activity -> location == null
                         || "anywhere".equals(location)
                         || location.equals(activity.getLocation()))
-
                 .filter(activity -> {
-                    if (activity.getMiniGame() == null) {
-                        return true; // Обычные занятия оставляем
-                    }
+                    if (activity.getMiniGame() == null) return true;
                     String gameType = activity.getMiniGame().getGameType();
-                    // MEMORY и CROCODILE можно проходить повторно, их оставляем
-                    if ("MEMORY".equalsIgnoreCase(gameType) || "CROCODILE".equalsIgnoreCase(gameType)) {
-                        return true;
-                    }
-                    // Остальные (WORD, PUZZLE, QUIZ и т.д.) скрываем, если они в списке пройденных
+                    if ("MEMORY".equalsIgnoreCase(gameType) || "CROCODILE".equalsIgnoreCase(gameType)) return true;
                     return !completedMiniGameActivityIds.contains(activity.getId());
                 })
-
                 .toList();
+
+        // --- ДОБАВЛЯЕМ ПЕРЕМЕШИВАНИЕ ---
+        List<Activity> shuffled = new ArrayList<>(filtered);
+        Collections.shuffle(shuffled);
+
+        return shuffled;
     }
 
     /**

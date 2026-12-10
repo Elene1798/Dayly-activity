@@ -1,9 +1,12 @@
 package com.example.dailyactivity.service;
 
 import com.example.dailyactivity.model.AchievementType;
+import com.example.dailyactivity.model.QuizTopic;
 import com.example.dailyactivity.model.User;
 import com.example.dailyactivity.repository.ActivityCompletionRepository;
 import com.example.dailyactivity.repository.PuzzleCompletionRepository;
+import com.example.dailyactivity.repository.QuizAttemptRepository;
+import com.example.dailyactivity.repository.QuizQuestionProgressRepository;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -13,17 +16,23 @@ public class AchievementCheckerService {
     private final VisitStreakService visitStreakService;
     private final ActivityCompletionRepository activityCompletionRepository;
     private final PuzzleCompletionRepository puzzleCompletionRepository;
+    private final QuizAttemptRepository quizAttemptRepository;
+    private final QuizQuestionProgressRepository quizQuestionProgressRepository;
 
     public AchievementCheckerService(
             AchievementService achievementService,
             VisitStreakService visitStreakService,
             ActivityCompletionRepository activityCompletionRepository,
-            PuzzleCompletionRepository puzzleCompletionRepository){
+            PuzzleCompletionRepository puzzleCompletionRepository,
+            QuizAttemptRepository quizAttemptRepository,
+            QuizQuestionProgressRepository quizQuestionProgressRepository){
 
         this.achievementService = achievementService;
         this.visitStreakService = visitStreakService;
         this.activityCompletionRepository = activityCompletionRepository;
         this.puzzleCompletionRepository = puzzleCompletionRepository;
+        this.quizAttemptRepository = quizAttemptRepository;
+        this.quizQuestionProgressRepository = quizQuestionProgressRepository;
     }
 
     /**
@@ -368,5 +377,78 @@ public class AchievementCheckerService {
             );
         }
     }
+
+    public void checkQuizAchievements(User user, int maxStreak) {
+
+        // Общее количество уникальных вопросов,
+        // на которые пользователь ответил правильно.
+        long correctAnswers =
+                quizQuestionProgressRepository.countByUser(user);
+
+        if (correctAnswers >= 1) {
+            achievementService.award(
+                    user,
+                    AchievementType.QUIZ_FIRST_STEP
+            );
+        }
+
+        if (correctAnswers >= 10) {
+            achievementService.award(
+                    user,
+                    AchievementType.QUIZ_ERUDITE
+            );
+        }
+
+        if (correctAnswers >= 50) {
+            achievementService.award(
+                    user,
+                    AchievementType.QUIZ_EXPERT
+            );
+        }
+
+        if (correctAnswers >= 100) {
+            achievementService.award(
+                    user,
+                    AchievementType.QUIZ_MASTER
+            );
+        }
+
+        // Серия учитывается только в пределах одной викторины.
+        if (maxStreak >= 5) {
+            achievementService.award(
+                    user,
+                    AchievementType.QUIZ_HOT_STREAK
+            );
+        }
+
+        // Проверяем все 8 тем, не считая режим «Ассорти».
+        long completedTopics =
+                quizQuestionProgressRepository
+                        .findDistinctTopicsByUser(user)
+                        .stream()
+                        .filter(topic -> topic != QuizTopic.MIXED)
+                        .count();
+
+        long requiredTopics = QuizTopic.values().length - 1;
+
+        if (completedTopics >= requiredTopics) {
+            achievementService.award(
+                    user,
+                    AchievementType.QUIZ_ALL_TOPICS
+            );
+        }
+
+        // Десять завершённых викторин без ошибок.
+        long perfectQuizzes =
+                quizAttemptRepository.countByUserAndPerfectTrue(user);
+
+        if (perfectQuizzes >= 10) {
+            achievementService.award(
+                    user,
+                    AchievementType.QUIZ_LEGEND
+            );
+        }
+    }
+
 
 }

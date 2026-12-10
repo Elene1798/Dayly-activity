@@ -1,147 +1,152 @@
 document.addEventListener('DOMContentLoaded', () => {
     const container = document.getElementById('swipe-container');
     const cards = Array.from(document.querySelectorAll('.swipe-card'));
-    const endMessage = document.getElementById('end-message');
+
+    // Блоки для управления
+    const emptyState = document.getElementById('empty-state');
+    const navBackBtn = document.getElementById('nav-back-btn'); // <--- ПЕРЕНЕСЛИ СЮДА
 
     let currentIndex = 0;
     let startX = 0;
     let currentX = 0;
     let isDragging = false;
     let isClick = false;
+    let activeCard = null;
 
     // 1. Раскладка карточек
+
     function applyStackStyles() {
+        activeCard = null;
+
         cards.forEach((card, index) => {
             const offset = index - currentIndex;
 
-            // Полностью сбрасываем все стили перед применением новых
             card.style.display = 'none';
             card.style.filter = 'none';
             card.style.pointerEvents = 'none';
-
-            // ВАЖНО: Сбрасываем классы, которые могли остаться от предыдущих свайпов
+            card.style.opacity = '1';
+            card.style.transform = '';
             card.classList.remove('swiped-left', 'swiped-right');
 
+            // Текущая карточка
             if (offset === 0) {
-                // АКТИВНАЯ КАРТОЧКА
                 card.style.display = 'block';
                 card.style.zIndex = 100;
                 card.style.transform = 'scale(1) translateY(0)';
                 card.style.opacity = '1';
-                card.style.filter = 'none';
                 card.style.pointerEvents = 'auto';
-            } else if (offset > 0) {
-                // КАРТОЧКИ В СТОПКЕ ПОЗАДИ
+
+                activeCard = card;
+            }
+
+            // Показываем только две следующие карточки
+            else if (offset > 0 && offset <= 2) {
                 card.style.display = 'block';
                 card.style.zIndex = 100 - offset;
-                card.style.transform = `scale(${1 - offset * 0.05}) translateY(${offset * 15}px)`;
+                card.style.transform =
+                    `scale(${1 - offset * 0.05}) translateY(${offset * 15}px)`;
                 card.style.opacity = 1 - offset * 0.15;
-                // Блюр только для тех, кто позади
-                card.style.filter = `blur(${offset * 3}px)`;
+
+                // Без blur — уменьшаем нагрузку на iPhone
+                card.style.filter = 'none';
             }
         });
     }
 
     // 2. Свайпы
-    function attachSwipeEvents(card) {
-        if (!card) return;
-
-        card.addEventListener('mousedown', startDrag);
-        card.addEventListener('touchstart', startDrag, { passive: true });
-
-        function startDrag(e) {
-            // Если кликнули по кнопке или ссылке, не запускаем свайп
-            if (e.target.closest('button') || e.target.closest('form') || e.target.closest('a')) {
-                return;
-            }
-
-            isDragging = true;
-            isClick = true;
-            startX = e.type === 'touchstart' ? e.touches[0].clientX : e.clientX;
-            card.style.transition = 'none';
+    function startDrag(e) {
+        if (!activeCard) return;
+        if (e.target.closest('button') || e.target.closest('form') || e.target.closest('a') || e.target.closest('input')) {
+            return;
         }
 
-        window.addEventListener('mousemove', drag);
-        window.addEventListener('touchmove', drag, { passive: true });
-
-        function drag(e) {
-            if (!isDragging) return;
-            const clientX = e.type === 'touchmove' ? e.touches[0].clientX : e.clientX;
-            currentX = clientX - startX;
-
-            if (Math.abs(currentX) > 5) isClick = false;
-
-            card.style.transform = `translateX(${currentX}px) rotate(${currentX * 0.05}deg)`;
-        }
-
-        window.addEventListener('mouseup', endDrag);
-        window.addEventListener('touchend', endDrag);
-
-        function endDrag() {
-            if (!isDragging) return;
-            isDragging = false;
-            card.style.transition = 'transform 0.3s ease, opacity 0.3s ease';
-
-            if (isClick) {
-                card.style.transform = '';
-                currentX = 0;
-                return;
-            }
-
-            if (currentX > 100) {
-                // Вправо
-                card.classList.add('swiped-right');
-                setTimeout(() => {
-                    card.style.pointerEvents = 'none';
-                    currentIndex++;
-                    if (currentIndex < cards.length) {
-                        attachSwipeEvents(cards[currentIndex]);
-                        applyStackStyles();
-                    } else {
-                        container.style.display = 'none';
-                        endMessage.style.display = 'block';
-                    }
-                }, 300);
-            } else if (currentX < -100 && currentIndex > 0) {
-                // Влево (назад)
-                card.classList.add('swiped-left');
-
-                setTimeout(() => {
-                    currentIndex--; // Уменьшаем индекс
-
-                    // Сбрасываем класс, который улетел
-                    card.classList.remove('swiped-left');
-                    card.style.transform = ''; // Убираем трансформацию
-                    card.style.filter = 'none'; // Жестко убираем фильтр
-
-                    applyStackStyles(); // Пересчитываем стопку заново
-                    attachSwipeEvents(cards[currentIndex]);
-                }, 300);
-            } else {
-                // Возврат
-                card.style.transform = '';
-                applyStackStyles();
-            }
-            currentX = 0;
-        }
+        isDragging = true;
+        isClick = true;
+        startX = e.type === 'touchstart' ? e.touches[0].clientX : e.clientX;
+        activeCard.style.transition = 'none';
     }
 
+    function drag(e) {
+        if (!isDragging || !activeCard) return;
+        const clientX = e.type === 'touchmove' ? e.touches[0].clientX : e.clientX;
+        currentX = clientX - startX;
+
+        if (Math.abs(currentX) > 5) isClick = false;
+        activeCard.style.transform = `translateX(${currentX}px) rotate(${currentX * 0.05}deg)`;
+    }
+
+    function endDrag() {
+        if (!isDragging || !activeCard) return;
+        isDragging = false;
+        activeCard.style.transition = 'transform 0.3s ease, opacity 0.3s ease';
+
+        if (isClick) {
+            activeCard.style.transform = '';
+            currentX = 0;
+            return;
+        }
+
+        if (currentX > 100) {
+            // Вправо (следующая)
+            activeCard.classList.add('swiped-right');
+            setTimeout(() => {
+                activeCard.style.pointerEvents = 'none';
+                currentIndex++;
+                if (currentIndex < cards.length) {
+                    applyStackStyles();
+                } else {
+                    // Карточки закончились
+                    container.style.display = 'none';
+                    if (emptyState) emptyState.style.display = 'block';
+                    if (navBackBtn) navBackBtn.style.display = 'none'; // Теперь ошибки не будет
+                }
+            }, 300);
+        } else if (currentX < -100 && currentIndex > 0) {
+            // Влево (назад)
+            activeCard.classList.add('swiped-left');
+            setTimeout(() => {
+                currentIndex--;
+                activeCard.classList.remove('swiped-left');
+                activeCard.style.transform = '';
+                activeCard.style.filter = 'none';
+                applyStackStyles();
+            }, 300);
+        } else {
+            // Возврат
+            activeCard.style.transform = '';
+            applyStackStyles();
+        }
+        currentX = 0;
+    }
+
+    // Инициализация
     if (cards.length > 0) {
         applyStackStyles();
-        attachSwipeEvents(cards[0]);
+        if (emptyState) emptyState.style.display = 'none';
+        if (navBackBtn) navBackBtn.style.display = 'block';
+        container.style.display = 'block';
     } else {
-        endMessage.style.display = 'block';
+        if (emptyState) emptyState.style.display = 'block';
+        if (navBackBtn) navBackBtn.style.display = 'none';
+        container.style.display = 'none';
     }
 
-    // 3. AJAX для кнопок
+    // Вешаем глобальные события
+    document.addEventListener('mousedown', startDrag);
+    document.addEventListener('touchstart', startDrag, { passive: true });
+    document.addEventListener('mousemove', drag);
+    document.addEventListener('touchmove', drag, { passive: true });
+    document.addEventListener('mouseup', endDrag);
+    document.addEventListener('touchend', endDrag);
+
+    // 3. AJAX для кнопок (без изменений)
     document.querySelectorAll('.ajax-action-form').forEach(form => {
-        // Блокируем клики по самой форме, чтобы свайп не перехватывал их
         form.addEventListener('mousedown', (e) => e.stopPropagation());
         form.addEventListener('touchstart', (e) => e.stopPropagation(), { passive: true });
 
         form.addEventListener('submit', function(e) {
             e.preventDefault();
-            e.stopPropagation(); // Останавливаем всплытие
+            e.stopPropagation();
 
             const formData = new FormData(form);
             const btn = form.querySelector('.action-btn');
@@ -157,11 +162,17 @@ document.addEventListener('DOMContentLoaded', () => {
                 .then(response => response.text())
                 .then(text => {
                     const span = btn.querySelector('span');
-                    if (span) {
-                        if (span.textContent === '♡') { span.textContent = '❤️'; btn.classList.add('active'); }
-                        else if (span.textContent === '❤️') { span.textContent = '♡'; btn.classList.remove('active'); }
-                        if (span.textContent === '☆') { span.textContent = '⭐'; btn.classList.add('active'); }
-                        else if (span.textContent === '⭐') { span.textContent = '☆'; btn.classList.remove('active'); }
+
+                    if (text === 'LIKED') {
+                        if (span) { span.textContent = '❤️'; btn.classList.add('active'); }
+                    } else if (text === 'UNLIKED') {
+                        if (span) { span.textContent = '♡'; btn.classList.remove('active'); }
+                    }
+
+                    if (text === 'FAVORITED') {
+                        if (span) { span.textContent = '⭐'; btn.classList.add('active'); }
+                    } else if (text === 'UNFAVORITED') {
+                        if (span) { span.textContent = '☆'; btn.classList.remove('active'); }
                     }
 
                     if (btn.classList.contains('completion-button')) {
@@ -176,19 +187,29 @@ document.addEventListener('DOMContentLoaded', () => {
                 .finally(() => btn.disabled = false);
         });
     });
+
+    // Безопасное снятие фокуса
+    if (document.activeElement && document.activeElement !== document.body) {
+        document.activeElement.blur();
+    }
+
+    // Обработка кнопок для гостя (делегирование событий)
+    document.addEventListener('click', function(e) {
+        const authBtn = e.target.closest('.auth-btn');
+        if (!authBtn) return;
+
+        e.preventDefault();
+        e.stopPropagation();
+
+        const card = authBtn.closest('.swipe-card');
+        if (!card) return;
+        const message = card.querySelector('.auth-message');
+        if (!message) return;
+
+        message.classList.add('show');
+        setTimeout(function () {
+            message.classList.remove('show');
+        }, 4000);
+    });
+
 });
-
-// 4. Глобальная функция для показа сообщения гостю
-window.showAuthMessage = function(buttonElement) {
-    const card = buttonElement.closest('.swipe-card');
-    if (!card) return;
-
-    const message = card.querySelector('.auth-message');
-    if (!message) return;
-
-    message.classList.add('show');
-
-    setTimeout(function () {
-        message.classList.remove('show');
-    }, 4000);
-};

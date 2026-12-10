@@ -132,11 +132,7 @@
                 <div class="activity-actions">
                     <!-- ЛАЙК -->
                     <div th:if="${loggedIn}">
-                        <form th:action="@{'/activity/' + ${act.id} + '/like'}" method="post" class="ajax-action-form">
-                            <input type="hidden" name="category" th:value="${selectedCategory}">
-                            <input type="hidden" name="duration" th:value="${selectedDuration}">
-                            <input type="hidden" name="location" th:value="${selectedLocation}">
-                            <input type="hidden" name="surprise" th:value="${surprise}">
+                        <form th:action="@{'/activity/' + ${act.id} + '/toggle-like'}" method="post" class="ajax-action-form">
                             <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
                             <button type="submit" class="icon-button action-btn" th:classappend="${liked} ? ' active' : ''">
                                 <span th:text="${liked} ? '❤️' : '♡'">♡</span>
@@ -146,11 +142,7 @@
 
                     <!-- ИЗБРАННОЕ -->
                     <div th:if="${loggedIn}">
-                        <form th:action="@{'/activity/' + ${act.id} + '/favorite'}" method="post" class="ajax-action-form">
-                            <input type="hidden" name="category" th:value="${selectedCategory}">
-                            <input type="hidden" name="duration" th:value="${selectedDuration}">
-                            <input type="hidden" name="location" th:value="${selectedLocation}">
-                            <input type="hidden" name="surprise" th:value="${surprise}">
+                        <form th:action="@{'/activity/' + ${act.id} + '/toggle-favorite'}" method="post" class="ajax-action-form">
                             <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
                             <button type="submit" class="icon-button action-btn" th:classappend="${favorite} ? ' active' : ''">
                                 <span th:text="${favorite} ? '⭐' : '☆'">☆</span>
@@ -171,11 +163,11 @@
                         </form>
                     </div>
 
-                    <!-- ГОСТЬ -->
+                    <!-- ГОСТЬ (только если пользователь не авторизован) -->
                     <div th:unless="${loggedIn}">
-                        <button type="button" class="icon-button" title="Войдите, чтобы поставить лайк" onclick="showAuthMessage(this)">♡</button>
-                        <button type="button" class="icon-button" title="Войдите, чтобы добавить в избранное" onclick="showAuthMessage(this)">☆</button>
-                        <button type="button" class="icon-button completion-button" th:if="${act.miniGame == null}" title="Войдите, чтобы отмечать выполнение" onclick="showAuthMessage(this)">✓</button>
+                        <button type="button" class="icon-button auth-btn" title="Войдите, чтобы поставить лайк">♡</button>
+                        <button type="button" class="icon-button auth-btn" title="Войдите, чтобы добавить в избранное">☆</button>
+                        <button type="button" class="icon-button completion-button auth-btn" th:if="${act.miniGame == null}" title="Войдите, чтобы отмечать выполнение">✓</button>
                     </div>
                 </div>
 
@@ -186,23 +178,20 @@
                 </div>
             </div>
         </div>
-    </div> <!-- КОНЕЦ swipe-container -->
-
-    <!-- СООБЩЕНИЕ О КОНЦЕ -->
-    <div id="end-message" class="end-message" style="display: none;">
-        <h2>🎉 Вы просмотрели все занятия!</h2>
-        <p>Возвращайтесь позже, мы добавим новые</p>
     </div>
 
-    <!-- КНОПКА НАЗАД -->
-    <div class="activity-navigation" style="margin-top: 20px;">
+    <!-- Кнопка назад (видна, пока есть карточки) -->
+    <div class="activity-navigation" id="nav-back-btn" style="margin-top: 20px; text-align: center;">
         <a class="button" href="/">← Вернуться на главную</a>
     </div>
 
-    <!-- НЕТ ЗАНЯТИЙ -->
-    <div class="activity-card" th:if="${activity == null}">
-        <h2>😔 Пока нет подходящих занятий, попробуй изменить категорию, время или место</h2>
-        <p>Попробуй выбрать другую категорию.</p>
+    <!-- Блок для случая, когда карточек нет вообще (или они закончились) -->
+    <div id="empty-state" style="display: none; text-align: center; margin-top: 20px;">
+        <div class="activity-card" style="padding: 40px 20px; display: inline-block; max-width: 600px;">
+            <h2 style="color: #382273; margin-bottom: 10px;">😔 Пока нет подходящих занятий</h2>
+            <p style="color: #666; margin-bottom: 20px;">Попробуй изменить категорию, время или место.</p>
+            <a class="button" href="/">← Вернуться на главную</a>
+        </div>
     </div>
 </div>
 

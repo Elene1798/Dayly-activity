@@ -310,4 +310,50 @@ public class LikeFavoriteController {
                 .findByUsername(authentication.getName())
                 .orElse(null);
     }
+
+    // --- AJAX ДЛЯ ЛАЙКОВ ---
+    @PostMapping("/activity/{activityId}/toggle-like")
+    @ResponseBody
+    public String toggleLikeAjax(
+            @PathVariable Long activityId,
+            Authentication authentication) {
+
+        User user = getCurrentUser(authentication);
+        if (user == null) return "AUTH_REQUIRED";
+
+        Activity activity = activityRepository.findById(activityId).orElse(null);
+        if (activity == null) return "ERROR";
+
+        var existingLike = likeRepository.findByUserAndActivity(user, activity);
+        if (existingLike.isPresent()) {
+            likeRepository.delete(existingLike.get());
+            return "UNLIKED";
+        } else {
+            likeRepository.save(new Like(user, activity));
+            return "LIKED";
+        }
+    }
+
+    // --- AJAX ДЛЯ ИЗБРАННОГО ---
+    @PostMapping("/activity/{activityId}/toggle-favorite")
+    @ResponseBody
+    public String toggleFavoriteAjax(
+            @PathVariable Long activityId,
+            Authentication authentication) {
+
+        User user = getCurrentUser(authentication);
+        if (user == null) return "AUTH_REQUIRED";
+
+        Activity activity = activityRepository.findById(activityId).orElse(null);
+        if (activity == null) return "ERROR";
+
+        var existingFav = favoriteRepository.findByUserAndActivity(user, activity);
+        if (existingFav.isPresent()) {
+            favoriteRepository.delete(existingFav.get());
+            return "UNFAVORITED";
+        } else {
+            favoriteRepository.save(new Favorite(user, activity));
+            return "FAVORITED";
+        }
+    }
 }
