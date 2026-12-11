@@ -13441,3 +13441,87 @@ select:focus-visible {
     color: #666;
     margin-bottom: 20px;
 }
+
+
+/* Подтверждение электронной почты в личном кабинете */
+.email-prompt {
+    margin-top: 20px;
+    padding: 18px;
+    border: 1px solid rgba(118, 75, 162, 0.2);
+    border-radius: 16px;
+    background: linear-gradient(135deg, #f7f3ff, #fff);
+}
+
+.email-prompt-heading {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    color: #60428b;
+    font-size: 16px;
+}
+
+.email-prompt-heading span {
+    font-size: 22px;
+}
+
+.email-prompt p {
+    margin: 10px 0 14px;
+    color: #666;
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+.email-prompt form {
+    margin: 0;
+}
+
+.email-prompt input[type="email"] {
+    box-sizing: border-box;
+    width: 100%;
+    padding: 11px 12px;
+    border: 1px solid #ded5ed;
+    border-radius: 10px;
+    background: #fff;
+    font: inherit;
+    font-size: 14px;
+}
+
+.email-prompt form:first-of-type button {
+    width: 100%;
+    margin-top: 10px;
+    padding: 11px;
+    border: none;
+    border-radius: 10px;
+    background: linear-gradient(135deg, #667eea, #764ba2);
+    color: #fff;
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.email-prompt .email-prompt-dismiss {
+    display: block;
+    margin: 10px auto 0;
+    padding: 5px 10px;
+    border: none;
+    background: transparent;
+    color: #777;
+    font: inherit;
+    font-size: 12px;
+    cursor: pointer;
+}
+
+.email-feedback,
+.email-success {
+    margin-top: 12px;
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+.email-feedback {
+    color: #b54747;
+}
+
+.email-success {
+    color: #26834a;
+}

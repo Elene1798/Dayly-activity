@@ -102,21 +102,27 @@
             </button>
         </div>
 
-        <div class="remember-me">
-            <label>
-                <input type="checkbox"
-                       name="remember-me">
-                Запомнить меня
-            </label>
-        </div>
+
+
+            <div class="remember-me">
+                <label>
+                    <input type="checkbox" name="remember-me">
+                    Запомнить меня
+                </label>
+            </div>
 
             <button class="button" type="submit">Войти</button>
         </form>
 
         <p class="auth-link">
-            Еще нет аккаунта? <a th:href="@{/register}">Зарегистрируйтесь</a>
+            Еще нет аккаунта?
+            <a th:href="@{/register}">Зарегистрируйтесь</a>
         </p>
 
+        <p class="auth-link" style="text-align: center; margin-top: 12px;">
+            <a th:href="@{/forgot-password}">Забыли пароль?</a>
+        </p>
+    </div>
 </div>
 
 <script th:src="@{/js/games/password-toggle.js}"></script>

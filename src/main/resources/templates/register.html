@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="ru"
       xmlns:th="http://www.thymeleaf.org">
@@ -5,14 +6,12 @@
 <head>
     <meta charset="UTF-8">
     <title>Регистрация — Daily Activity</title>
-    <link rel="stylesheet"
-          th:href="@{/css/style.css}">
+    <link rel="stylesheet" th:href="@{/css/style.css}">
 </head>
 
 <body>
 
 <header class="site-header">
-
     <div class="site-header-brand-group">
         <a th:href="@{/}" class="site-header-brand">
             <span class="hero-badge">✨ Daily Activity</span>
@@ -31,83 +30,88 @@
            class="advent-header-link"
            title="Адвент-активность"
            aria-label="Адвент-активность">
-
-    <span class="advent-header-link__day"
-          th:text="${dayNumber}">3</span>
-
+            <span class="advent-header-link__day"
+                  th:text="${dayNumber}">3</span>
             <span class="advent-header-link__divider"
                   th:if="${monthLabel != null and !monthLabel.isEmpty()}">
-    </span>
-
+            </span>
             <span class="advent-header-link__month"
                   th:if="${monthLabel != null and !monthLabel.isEmpty()}"
                   th:text="${monthLabel}">НОЯ</span>
-
         </a>
     </div>
 
     <nav class="site-header-actions">
-
         <a th:href="@{/login}"
            class="site-header-link site-header-register">
             Вход
         </a>
-
     </nav>
-
 </header>
 
 <div class="container auth-container">
     <div class="auth-card">
+
         <div class="auth-header">
             <span class="auth-icon">📝</span>
             <h1>Регистрация</h1>
-            <p class="auth-subtitle">Создайте аккаунт, чтобы сохранять прогресс</p>
+            <p class="auth-subtitle">
+                Создайте аккаунт, чтобы сохранять прогресс
+            </p>
         </div>
 
-        <p th:if="${error}" th:text="${error}" class="auth-error"></p>
+        <p th:if="${error}"
+           th:text="${error}"
+           class="auth-error"></p>
 
-        <form th:action="@{/register}" method="post" class="auth-form">
+        <form th:action="@{/register}"
+              method="post"
+              class="auth-form">
 
-        <label for="username">
-            Логин
-        </label>
+            <label for="username">Логин</label>
+            <input id="username"
+                   type="text"
+                   name="username"
+                   required
+                   autocomplete="username">
 
-        <input
-                id="username"
-                type="text"
-                name="username"
-                required
-                autocomplete="username">
+            <label for="email">Электронная почта</label>
+            <input id="email"
+                   type="email"
+                   name="email"
+                   required
+                   maxlength="254"
+                   autocomplete="email"
+                   placeholder="example@mail.com">
 
-        <label for="password">
-            Пароль
-        </label>
+            <label for="password">Пароль</label>
 
-        <div class="password-field">
-            <input
-                    id="password"
-                    type="password"
-                    name="password"
-                    required
-                    autocomplete="new-password">
+            <div class="password-field">
+                <input id="password"
+                       type="password"
+                       name="password"
+                       required
+                       autocomplete="new-password">
 
-            <button type="button"
-                    class="password-toggle"
-                    data-password-toggle
-                    aria-label="Показать пароль"
-                    title="Показать пароль">
-                🐵
+                <button type="button"
+                        class="password-toggle"
+                        data-password-toggle
+                        aria-label="Показать пароль"
+                        title="Показать пароль">
+                    🐵
+                </button>
+            </div>
+
+            <button class="button" type="submit">
+                Зарегистрироваться
             </button>
-        </div>
-
-            <button class="button" type="submit">Зарегистрироваться</button>
         </form>
 
         <p class="auth-link">
             Уже есть аккаунт? <a th:href="@{/login}">Войти</a>
         </p>
 
+    </div>
 </div>
 
 <script th:src="@{/js/games/password-toggle.js}"></script>

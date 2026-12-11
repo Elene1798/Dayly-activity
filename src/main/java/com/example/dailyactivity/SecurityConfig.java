@@ -97,6 +97,9 @@ public class SecurityConfig {
                                 "/login",
                                 "/register",
                                 "/register/**",
+                                "/verify-registration",
+                                "/forgot-password",
+                                "/reset-password",
                                 "/advent",
                                 "/advent/**",
                                 "/mini-games",
@@ -107,6 +110,7 @@ public class SecurityConfig {
                         .requestMatchers("/favorites").authenticated()
                         .requestMatchers("/favorites/**").authenticated()
                         .requestMatchers("/section").authenticated()
+                        .requestMatchers("/email/**").authenticated()
                         .requestMatchers("/achievements").authenticated()
 
                         .requestMatchers("/admin/**")

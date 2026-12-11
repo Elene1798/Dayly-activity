@@ -2,6 +2,8 @@ package com.example.dailyactivity.model;
 
 import jakarta.persistence.*;
 
+import java.time.LocalDateTime;
+
 @Entity
 @Table(name = "users")
 public class User {
@@ -18,6 +20,18 @@ public class User {
 
     @Column(nullable = false)
     private String password;
+
+    @Column(unique = true, length = 254)
+    private String email;
+
+    @Column(nullable = false)
+    private boolean emailVerified = false;
+
+    @Column(nullable = false)
+    private boolean emailPromptDismissed = false;
+
+    @Column
+    private LocalDateTime emailReminderAfter;
 
     @Column(nullable = false)
     private String role = "USER";
@@ -65,5 +79,37 @@ public class User {
 
     public void setRole(String role) {
         this.role = role;
+    }
+
+    public String getEmail() {
+        return email;
+    }
+
+    public void setEmail(String email) {
+        this.email = email;
+    }
+
+    public boolean isEmailVerified() {
+        return emailVerified;
+    }
+
+    public void setEmailVerified(boolean emailVerified) {
+        this.emailVerified = emailVerified;
+    }
+
+    public boolean isEmailPromptDismissed() {
+        return emailPromptDismissed;
+    }
+
+    public void setEmailPromptDismissed(boolean emailPromptDismissed) {
+        this.emailPromptDismissed = emailPromptDismissed;
+    }
+
+    public LocalDateTime getEmailReminderAfter() {
+        return emailReminderAfter;
+    }
+
+    public void setEmailReminderAfter(LocalDateTime emailReminderAfter) {
+        this.emailReminderAfter = emailReminderAfter;
     }
 }

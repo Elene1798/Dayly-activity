@@ -1,0 +1,52 @@
+
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Подтверждение почты — Daily Activity</title>
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+</head>
+<body>
+<div class="container auth-container">
+    <div class="auth-card">
+        <div class="auth-header">
+            <span class="auth-icon">📩</span>
+            <h1>Подтверждение почты</h1>
+            <p class="auth-subtitle">
+                Мы отправили шестизначный код на адрес:
+            </p>
+            <p><strong th:text="${email}">example@mail.com</strong></p>
+        </div>
+
+        <p th:if="${error}" th:text="${error}" class="auth-error"></p>
+
+        <form th:action="@{/email/verify}" method="post" class="auth-form">
+            <input type="hidden"
+                   th:name="${_csrf.parameterName}"
+                   th:value="${_csrf.token}">
+
+            <label for="code">Код из письма</label>
+            <input id="code"
+                   type="text"
+                   name="code"
+                   inputmode="numeric"
+                   pattern="[0-9]{6}"
+                   maxlength="6"
+                   minlength="6"
+                   required
+                   autocomplete="one-time-code"
+                   placeholder="000000">
+
+            <button class="button" type="submit">
+                Подтвердить почту
+            </button>
+        </form>
+
+        <p class="auth-link">
+            <a th:href="@{/section}">Вернуться в личный кабинет</a>
+        </p>
+    </div>
+</div>
+</body>
+</html>

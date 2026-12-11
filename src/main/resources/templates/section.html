@@ -153,6 +153,66 @@
 
         </div>
 
+
+        <div class="email-prompt"
+             th:if="${showEmailPrompt}">
+
+            <div class="email-prompt-heading">
+                <span>📧</span>
+                <strong>Добавь свою почту</strong>
+            </div>
+
+            <p>
+                Подтверди электронную почту, чтобы в будущем
+                можно было восстановить доступ к аккаунту
+            </p>
+
+            <form th:action="@{/email/send}" method="post">
+                <input type="hidden"
+                       th:name="${_csrf.parameterName}"
+                       th:value="${_csrf.token}">
+
+                <input type="email"
+                       name="email"
+                       placeholder="Твоя электронная почта"
+                       maxlength="254"
+                       required>
+
+                <button type="submit">Отправить код</button>
+            </form>
+
+            <form th:action="@{/email/dismiss}" method="post">
+                <input type="hidden"
+                       th:name="${_csrf.parameterName}"
+                       th:value="${_csrf.token}">
+
+                <button type="submit" class="email-prompt-dismiss">
+                    Напомнить позже
+                </button>
+            </form>
+        </div>
+
+        <p class="email-feedback"
+           th:if="${param.emailError != null and param.emailError[0] == 'invalid'}">
+            Проверь правильность адреса электронной почты!
+        </p>
+
+        <p class="email-feedback"
+           th:if="${param.emailError != null and param.emailError[0] == 'used'}">
+            Этот адрес уже привязан к другому аккаунту!
+        </p>
+
+        <p class="email-feedback"
+           th:if="${param.emailError != null and param.emailError[0] == 'send'}">
+            Не удалось отправить письмо. Попробуй ещё раз!
+        </p>
+
+        <p class="email-success"
+           th:if="${param.emailVerified != null}">
+            Почта успешно подтверждена! ✨
+        </p>
+
+
         <div class="profile-note">
             <span class="profile-note-icon">✨</span>
             <p>Каждый день — возможность попробовать что-то новое</p>

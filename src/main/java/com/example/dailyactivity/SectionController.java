@@ -79,6 +79,12 @@ public class SectionController {
         model.addAttribute("totalAchievementsCount", AchievementType.values().length);
 
         model.addAttribute("user", user);
+        model.addAttribute(
+                "showEmailPrompt",
+                (user.getEmail() == null || !user.isEmailVerified())
+                        && (user.getEmailReminderAfter() == null
+                        || !user.getEmailReminderAfter().isAfter(LocalDateTime.now()))
+        );
         model.addAttribute("challenge", challenge);
         model.addAttribute("completedCount", completedCount);
 
