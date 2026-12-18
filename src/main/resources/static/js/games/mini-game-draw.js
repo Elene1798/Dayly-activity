@@ -15,7 +15,22 @@ function initializeDrawGame(game) {
 
     const painterControls = game.querySelector('[data-draw-painter-controls]');
     const guessControls = game.querySelector('[data-draw-guess-controls]');
-    const guessInput = game.querySelector('[data-draw-guess-input]');
+    const guessInput = game.querySelector('[data-draw-chat-input]');
+
+    const chat = game.querySelector('[data-draw-chat]');
+    const chatMessages = game.querySelector('[data-draw-chat-messages]');
+    const chatEmpty = game.querySelector('[data-draw-chat-empty]');
+    const chatForm = game.querySelector('[data-draw-chat-form]');
+    const chatSendButton = game.querySelector('[data-draw-chat-send]');
+    const chatGuessButton = game.querySelector('[data-draw-chat-guess]');
+    const chatHint = game.querySelector('[data-draw-chat-hint]');
+    const chatToggle = game.querySelector('[data-draw-chat-toggle]');
+    const chatClose = game.querySelector('[data-draw-chat-close]');
+    const chatUnread = game.querySelector('[data-draw-chat-unread]');
+    const emojiToggle = game.querySelector('[data-draw-chat-emoji-toggle]');
+    const emojiPanel = game.querySelector('[data-draw-chat-emoji-panel]');
+
+    let chatUnreadCount = 0;
 
     const playersEl = game.querySelector('[data-draw-players]');
     const playerCountEl = game.querySelector('[data-draw-player-count]');
@@ -74,6 +89,7 @@ function initializeDrawGame(game) {
     let remoteLastPoint = null;
     let subscribedRoomId = null;
     let isRoomCreator = false;
+
 
     // --------------------------------------------------
     // CANVAS
@@ -260,6 +276,171 @@ function initializeDrawGame(game) {
     }
 
     // --------------------------------------------------
+    // CHAT
+    // --------------------------------------------------
+
+    function setChatOpen(open) {
+        if (!chat) return;
+
+        chat.classList.toggle('is-open', open);
+
+        if (chatToggle) {
+            chatToggle.setAttribute('aria-expanded', String(open));
+
+            const icon = chatToggle.querySelector('.draw-chat-toggle-icon');
+
+            if (icon) {
+                icon.style.transform = open ? 'rotate(180deg)' : '';
+            }
+        }
+
+        if (open) {
+            chatUnreadCount = 0;
+            updateChatUnread();
+            scrollChatToBottom();
+        }
+    }
+
+    function updateChatUnread() {
+        if (!chatUnread) return;
+
+        chatUnread.hidden = chatUnreadCount === 0;
+        chatUnread.textContent = String(chatUnreadCount);
+    }
+
+    function scrollChatToBottom() {
+        if (!chatMessages) return;
+
+        chatMessages.scrollTop = chatMessages.scrollHeight;
+    }
+
+    function renderChatMessage(item) {
+        if (!chatMessages || !item) return;
+
+        if (chatEmpty) {
+            chatEmpty.hidden = true;
+        }
+
+        const messageEl = document.createElement('div');
+        messageEl.className = 'draw-chat-message';
+
+        if (item.guess) {
+            messageEl.classList.add('is-guess');
+        }
+
+        const header = document.createElement('div');
+        header.className = 'draw-chat-message-header';
+
+        const name = document.createElement('strong');
+        name.textContent = item.name || 'Игрок';
+
+        const time = document.createElement('time');
+
+        if (item.timestamp) {
+            const date = new Date(Number(item.timestamp));
+
+            if (!Number.isNaN(date.getTime())) {
+                time.textContent = date.toLocaleTimeString([], {
+                    hour: '2-digit',
+                    minute: '2-digit'
+                });
+            }
+        }
+
+        header.appendChild(name);
+        header.appendChild(time);
+
+        const body = document.createElement('div');
+        body.className = 'draw-chat-message-text';
+        body.textContent = item.text || '';
+
+        messageEl.appendChild(header);
+        messageEl.appendChild(body);
+
+        chatMessages.appendChild(messageEl);
+
+        while (chatMessages.children.length > 50) {
+            chatMessages.removeChild(chatMessages.firstElementChild);
+        }
+
+        const isOpen = chat && chat.classList.contains('is-open');
+
+        if (!isOpen) {
+            chatUnreadCount++;
+            updateChatUnread();
+        }
+
+        scrollChatToBottom();
+    }
+
+    function renderChatHistory(messages) {
+        if (!chatMessages) return;
+
+        chatMessages.innerHTML = '';
+
+        if (chatEmpty) {
+            chatMessages.appendChild(chatEmpty);
+            chatEmpty.hidden = !(!messages || messages.length === 0);
+        }
+
+        (messages || []).forEach(function (item) {
+            renderChatMessage(item);
+        });
+
+        scrollChatToBottom();
+    }
+
+    function sendChatMessage() {
+        const text = guessInput ? guessInput.value.trim() : '';
+
+        if (
+            !text ||
+            text.length > 200 ||
+            !stompClient ||
+            !stompClient.connected ||
+            !roomId ||
+            myRole !== 'guesser'
+        ) {
+            return;
+        }
+
+        stompClient.send(
+            '/app/draw/' + roomId + '/chat',
+            {},
+            JSON.stringify({ text: text })
+        );
+
+        if (guessInput) {
+            guessInput.value = '';
+            guessInput.focus();
+        }
+
+        if (emojiPanel) {
+            emojiPanel.hidden = true;
+        }
+    }
+
+    function clearChatLocal() {
+        if (chatMessages) {
+            chatMessages.innerHTML = '';
+
+            if (chatEmpty) {
+                chatEmpty.hidden = false;
+                chatMessages.appendChild(chatEmpty);
+            }
+        }
+
+        chatUnreadCount = 0;
+        updateChatUnread();
+
+        if (guessInput) {
+            guessInput.value = '';
+        }
+
+        setChatOpen(false);
+    }
+
+    // --------------------------------------------------
     // ROLE UI
     // --------------------------------------------------
 
@@ -273,12 +454,33 @@ function initializeDrawGame(game) {
                         : '';
         }
 
+        if (chatGuessButton) {
+            chatGuessButton.disabled = myRole !== 'guesser';
+        }
+
         if (painterControls) {
             painterControls.hidden = myRole !== 'painter';
         }
 
-        if (guessControls) {
-            guessControls.hidden = myRole !== 'guesser';
+        if (guessInput) {
+            guessInput.disabled = myRole !== 'guesser';
+            guessInput.placeholder = myRole === 'painter'
+                ? 'Художник не может писать в чат'
+                : 'Напишите сообщение...';
+        }
+
+        if (chatSendButton) {
+            chatSendButton.disabled = myRole !== 'guesser';
+        }
+
+        if (emojiToggle) {
+            emojiToggle.disabled = myRole !== 'guesser';
+        }
+
+        if (chatHint) {
+            chatHint.textContent = myRole === 'painter'
+                ? 'Вы художник. Можно читать сообщения, но нельзя писать.'
+                : 'Отправляйте сообщения и пробуйте угадать слово.';
         }
 
         if (wordBanner) {
@@ -384,8 +586,11 @@ function initializeDrawGame(game) {
     // --------------------------------------------------
 
     function handlePersonalMessage(data) {
-
         switch (data.type) {
+            case 'chat_history':
+                renderChatHistory(data.messages || []);
+                break;
+
             case 'room_created':
                 isRoomCreator = true;
                 roomId = data.roomId;
@@ -403,7 +608,6 @@ function initializeDrawGame(game) {
                 enterRoom();
                 updateRoleUI();
                 break;
-
 
             case 'role_changed': {
                 const previousRole = myRole;
@@ -429,13 +633,7 @@ function initializeDrawGame(game) {
                 break;
             }
 
-
             case 'word':
-                console.log('Получено слово:', data.word);
-                console.log('Роль:', myRole);
-                console.log('wordText:', wordText);
-                console.log('wordBanner:', wordBanner);
-
                 if (myRole === 'painter' && wordText && wordBanner) {
                     wordText.textContent = data.word || '';
                     wordBanner.hidden = false;
@@ -455,7 +653,6 @@ function initializeDrawGame(game) {
                 playStatus.textContent =
                     data.message || 'Произошла ошибка.';
 
-                // Если присоединение не удалось, возвращаемся в лобби.
                 if (lobby && !lobby.hidden && roomId) {
                     roomId = null;
                     subscribedRoomId = null;
@@ -484,6 +681,7 @@ function initializeDrawGame(game) {
                 'Не удалось подключиться к комнате.';
             return;
         }
+
 
         lobby.hidden = true;
         play.hidden = false;
@@ -525,10 +723,11 @@ function initializeDrawGame(game) {
     // --------------------------------------------------
 
     function handleRoomMessage(data) {
-
-        console.log('DRAW ROOM MESSAGE:', data);
-
         switch (data.type) {
+            case 'chat_message':
+                renderChatMessage(data);
+                break;
+
             case 'room_state':
                 updatePlayersUI(
                     data.players || [],
@@ -567,8 +766,6 @@ function initializeDrawGame(game) {
                 break;
 
             case 'stroke':
-                // Художник рисует локально.
-                // Угадывающий получает штрихи через WebSocket.
                 if (myRole === 'guesser') {
                     drawRemote(data);
                 }
@@ -645,8 +842,6 @@ function initializeDrawGame(game) {
                 drawing = false;
                 clearCanvasLocal();
 
-                updatePlayersUI([], 0, 6);
-
                 playStatus.textContent =
                     'Слово пропущено: ' + (data.word || '');
 
@@ -662,11 +857,8 @@ function initializeDrawGame(game) {
                     playStatus.textContent = 'Игрок отключился.';
                 }
 
-                // Не останавливаем таймер:
-                // сервер самостоятельно управляет завершением и запуском раундов.
                 updatePauseUI();
                 break;
-
 
             case 'error':
                 playStatus.textContent =
@@ -698,6 +890,8 @@ function initializeDrawGame(game) {
         myRole = null;
         subscribedRoomId = null;
         isRoomCreator = false;
+
+
 
         if (lobby) lobby.hidden = false;
         if (play) play.hidden = true;
@@ -736,6 +930,7 @@ function initializeDrawGame(game) {
 
         clearCanvasLocal();
         updateRoleUI();
+        clearChatLocal();
 
         status.textContent =
             message ||
@@ -753,6 +948,7 @@ function initializeDrawGame(game) {
     function sendStroke(point, isStart) {
         if (
             gamePaused ||
+            timeLeft <= 0 ||
             myRole !== 'painter' ||
             !roomId ||
             !stompClient ||
@@ -781,6 +977,7 @@ function initializeDrawGame(game) {
     canvas.addEventListener('pointerdown', function (e) {
         if (
             gamePaused ||
+            timeLeft <= 0 ||
             myRole !== 'painter' ||
             !roomId
         ) {
@@ -806,6 +1003,7 @@ function initializeDrawGame(game) {
     canvas.addEventListener('pointermove', function (e) {
         if (
             gamePaused ||
+            timeLeft <= 0 ||
             !drawing ||
             myRole !== 'painter'
         ) {
@@ -882,7 +1080,6 @@ function initializeDrawGame(game) {
             status.textContent = 'Подключаемся к комнате...';
 
             connect(function () {
-                // Подписываемся до отправки запроса на вход.
                 roomId = code;
 
                 if (roomSubscription) {
@@ -987,8 +1184,6 @@ function initializeDrawGame(game) {
                 return;
             }
 
-            // Состояние меняет сервер и сообщает об этом обоим игрокам.
-            // Не переключаем gamePaused локально до ответа сервера.
             stompClient.send(
                 '/app/draw/' + roomId + '/pause',
                 {},
@@ -1077,7 +1272,6 @@ function initializeDrawGame(game) {
                     if (!copied) throw new Error('Не удалось скопировать код');
                 }
 
-                // Показываем красивый фидбек
                 if (copyFeedback) {
                     copyFeedback.textContent = 'Скопировано!';
                     copyFeedback.classList.add('is-visible');
@@ -1086,7 +1280,6 @@ function initializeDrawGame(game) {
                     }, 2000);
                 }
 
-                // Обновляем статус внизу страницы (на всякий случай)
                 playStatus.textContent = '✅ Код комнаты скопирован: ' + code;
 
             } catch (error) {
@@ -1095,6 +1288,7 @@ function initializeDrawGame(game) {
             }
         });
     }
+
     // --------------------------------------------------
     // EXIT ROOM
     // --------------------------------------------------
@@ -1123,43 +1317,44 @@ function initializeDrawGame(game) {
     }
 
     // --------------------------------------------------
-    // GUESS WORD
+    // CHAT EVENTS
     // --------------------------------------------------
 
-    if (guessButton) {
-        guessButton.addEventListener('click', submitGuess);
-    }
-
-    if (guessInput) {
-        guessInput.addEventListener('keydown', function (e) {
-            if (e.key === 'Enter') {
-                e.preventDefault();
-                submitGuess();
-            }
+    if (chatForm) {
+        chatForm.addEventListener('submit', function (e) {
+            e.preventDefault();
+            sendChatMessage();
         });
     }
 
-    function submitGuess() {
-        const text = guessInput ? guessInput.value.trim() : '';
+    if (chatToggle) {
+        chatToggle.addEventListener('click', function () {
+            if (!roomId) return; // чат доступен только в комнате
+            const isOpen = chat && chat.classList.contains('is-open');
+            setChatOpen(!isOpen);
+        });
+    }
 
-        if (
-            !text ||
-            gamePaused ||
-            myRole !== 'guesser' ||
-            !stompClient ||
-            !stompClient.connected ||
-            !roomId
-        ) {
-            return;
-        }
+    if (chatClose) {
+        chatClose.addEventListener('click', function () {
+            setChatOpen(false);
+        });
+    }
 
-        stompClient.send(
-            '/app/draw/' + roomId + '/guess',
-            {},
-            JSON.stringify({ text: text })
-        );
+    if (emojiToggle && emojiPanel) {
+        emojiToggle.addEventListener('click', function () {
+            emojiPanel.hidden = !emojiPanel.hidden;
+        });
+    }
 
-        guessInput.value = '';
+    if (emojiPanel && guessInput) {
+        emojiPanel.addEventListener('click', function (e) {
+            const button = e.target.closest('[data-draw-emoji]');
+            if (!button) return;
+
+            guessInput.value += button.dataset.drawEmoji;
+            guessInput.focus();
+        });
     }
 
     // Начальное состояние кнопок.

@@ -10144,12 +10144,9 @@ body.page-with-header:has(.mini-games-page) .site-header {
 }
 
 .draw-canvas-wrapper {
+    position: relative;
     width: 100%;
-    overflow: hidden;
-    border: 1px solid #e9e5f2;
-    border-radius: 14px;
-    background: #fff;
-    line-height: 0;
+    min-width: 0;
 }
 
 .draw-game .draw-canvas {
@@ -10165,32 +10162,33 @@ body.page-with-header:has(.mini-games-page) .site-header {
 /* Кнопки под холстом */
 
 .draw-controls {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    margin-top: 14px;
+    padding: 8px 0 0;
 }
 
 .draw-controls-row {
     display: flex;
-    width: 100%;
-    gap: 10px;
+    flex-wrap: nowrap;
+    gap: 6px;
 }
 
-.draw-controls-row .button,
-.draw-next-button {
+.draw-controls-row .button {
+    flex: 1 1 0;
+    min-width: 0;
+    padding: 6px 8px;
+    font-size: 12px;
+    line-height: 1.2;
+    border-radius: 10px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.draw-controls-row .button.draw-eraser-button {
+    /* чтобы иконка+текст не ломались */
     display: inline-flex;
-    flex: 1;
     align-items: center;
     justify-content: center;
-    min-width: 0;
-    min-height: 46px;
-    margin: 0;
-    padding: 11px 15px;
-    border-radius: 13px;
-    font-size: 14px;
-    font-weight: 750;
-    cursor: pointer;
+    gap: 4px;
 }
 
 .draw-game .draw-next-button {
@@ -13524,4 +13522,996 @@ select:focus-visible {
 
 .email-success {
     color: #26834a;
+}
+
+/* =========================================================
+   DAILY ACTIVITY — обновлённый интерфейс викторины
+   ========================================================= */
+.quiz-game {
+    --quiz-navy: #252d4d;
+    --quiz-navy-deep: #1d2543;
+    --quiz-blue: #1689ed;
+    --quiz-cyan: #21b7c5;
+    max-width: 620px;
+    width: 100%;
+    margin: 18px auto;
+    padding: 28px;
+    position: relative;
+    overflow: hidden;
+    color: #f7f9ff;
+    background: var(--quiz-navy);
+    border: 1px solid rgba(255,255,255,.08);
+    border-radius: 30px;
+    box-shadow: 0 18px 48px rgba(20, 29, 59, .24);
+}
+
+.quiz-game .quiz-screen { position: relative; z-index: 1; }
+.quiz-game .quiz-screen h3 { color: #fff; }
+.quiz-game .quiz-intro { text-align: center; margin: 4px 0 24px; }
+.quiz-game .quiz-intro-icon {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 48px; height: 48px; margin-bottom: 12px;
+    color: #fff; font-size: 25px; font-weight: 800;
+    background: linear-gradient(135deg, #1689ed, #a54ee8);
+    border-radius: 16px; box-shadow: 0 8px 22px rgba(22,137,237,.25);
+}
+.quiz-game .quiz-intro h3 { margin: 0 0 8px; font-size: 25px; font-weight: 800; }
+.quiz-game .quiz-intro p { margin: 0; color: #b8c2df; font-size: 14px; }
+
+.quiz-game .quiz-topics { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 20px; }
+.quiz-game .quiz-topic-btn {
+    min-height: 66px; padding: 15px 12px; color: #edf4ff;
+    background: rgba(255,255,255,.055); border: 1px solid rgba(104,190,224,.28);
+    border-radius: 15px; font-size: 15px; box-shadow: none;
+}
+.quiz-game .quiz-topic-btn:hover { color: #fff; background: rgba(22,137,237,.18); border-color: #1689ed; transform: translateY(-2px); }
+
+.quiz-game .quiz-count-back,
+.quiz-game .quiz-back-btn {
+    display: inline-flex; align-items: center; justify-content: center;
+    min-height: 38px; padding: 8px 14px; color: #dce8ff;
+    background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.14);
+    border-radius: 999px; font-size: 13px; font-weight: 700;
+}
+.quiz-game .quiz-back-btn:hover { color: #fff; background: rgba(255,255,255,.13); }
+.quiz-game .quiz-count-intro { margin-top: 24px; }
+.quiz-game .quiz-count-options { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 9px; }
+.quiz-game .quiz-count-btn {
+    min-width: 0; min-height: 86px; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 5px; padding: 10px 4px;
+    color: #dce8ff; background: rgba(255,255,255,.055);
+    border: 1px solid rgba(104,190,224,.28); border-radius: 15px; cursor: pointer;
+    transition: .2s ease;
+}
+.quiz-game .quiz-count-btn strong { font-size: 25px; line-height: 1; }
+.quiz-game .quiz-count-btn span { font-size: 11px; color: #aebbd9; }
+.quiz-game .quiz-count-btn.is-selected { color: #fff; background: linear-gradient(135deg, #147fe0, #286be2); border-color: #55baff; box-shadow: 0 7px 20px rgba(16,125,228,.25); }
+.quiz-game .quiz-count-btn.is-selected span { color: #eaf5ff; }
+.quiz-game .quiz-count-btn:disabled { opacity: .28; cursor: not-allowed; }
+.quiz-game .quiz-count-note { min-height: 20px; margin: 15px 0; color: #aebbd9; text-align: center; font-size: 13px; }
+.quiz-game .quiz-start-btn {
+    display: flex; align-items: center; justify-content: center; gap: 12px;
+    width: min(100%, 290px); min-height: 58px; margin: 0 auto; padding: 14px 24px;
+    color: #fff; background: linear-gradient(110deg, #1689ed, #0874dc);
+    border: 0; border-radius: 999px; font-size: 17px; font-weight: 800;
+    box-shadow: 0 9px 24px rgba(0,112,220,.3); cursor: pointer; transition: .2s ease;
+}
+.quiz-game .quiz-start-btn:hover { transform: translateY(-2px); filter: brightness(1.08); }
+.quiz-game .quiz-start-btn:disabled { opacity: .5; cursor: not-allowed; transform: none; }
+
+.quiz-game .quiz-header { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 18px; }
+.quiz-game .quiz-progress { color: #c4cde5; font-size: 15px; font-weight: 700; white-space: nowrap; }
+.quiz-game .quiz-timer-bar {
+    position: relative; display: flex; align-items: center; justify-content: center;
+    width: 100%; height: 44px; margin: 0 0 24px; overflow: hidden;
+    background: #303a60; border: 3px solid #3b466e; border-radius: 999px;
+}
+.quiz-game .quiz-timer-fill {
+    position: absolute; inset: 0 auto 0 0; width: 100%; height: 100%;
+    background: linear-gradient(90deg, #ff4d70 0%, #c34fe5 100%) !important;
+    border-radius: 999px; transition: width .1s linear, filter .2s ease;
+}
+.quiz-game .quiz-timer-fill.is-warning { filter: saturate(1.35) brightness(1.08); }
+.quiz-game .quiz-timer {
+    position: relative; z-index: 2; padding: 0; color: #fff !important;
+    background: transparent; border-radius: 0; font-size: 17px; font-weight: 800;
+    font-variant-numeric: tabular-nums;
+}
+.quiz-game .quiz-timer.is-warning { color: #fff !important; }
+.quiz-game .quiz-timer-icon { position: absolute; z-index: 2; right: 12px; color: #e5eaff; font-size: 23px; line-height: 1; }
+
+.quiz-game .quiz-question {
+    margin: 0 0 20px; padding: 18px 20px; color: #243052;
+    background: #fff; border-radius: 999px; box-shadow: 0 7px 20px rgba(8,15,37,.12);
+}
+.quiz-game .quiz-question p { margin: 0; color: #243052; text-align: center; font-size: 19px; line-height: 1.4; font-weight: 800; overflow-wrap: anywhere; }
+.quiz-game .quiz-image { max-height: 190px; margin: 0 auto 14px; box-shadow: none; }
+.quiz-game .quiz-answers { display: flex; flex-direction: column; gap: 11px; margin: 0 0 18px; }
+.quiz-game .quiz-answer {
+    position: relative; display: flex; align-items: center; justify-content: flex-start;
+    width: 100%; min-height: 59px; padding: 13px 52px 13px 20px;
+    color: #f5f7ff; text-align: left; font-size: 16px; line-height: 1.35; font-weight: 600;
+    background: rgba(255,255,255,.035); border: 2px solid #315d7b;
+    border-radius: 18px; box-shadow: none; cursor: pointer; transition: .18s ease;
+}
+.quiz-game .quiz-answer::after {
+    content: ''; position: absolute; right: 14px; top: 50%; width: 22px; height: 22px;
+    border: 2px solid #39718f; border-radius: 50%; transform: translateY(-50%);
+}
+.quiz-game .quiz-answer:hover:not(:disabled) { color: #fff !important; background: rgba(24,139,220,.15) !important; border-color: #1689ed !important; transform: translateY(-1px); }
+.quiz-game .quiz-answer:focus,
+.quiz-game .quiz-answer:active,
+.quiz-game .quiz-answer:focus-visible { outline: none !important; box-shadow: none !important; }
+.quiz-game .quiz-answer:disabled { opacity: 1; cursor: default; }
+.quiz-game .quiz-answer.is-correct,
+.quiz-game .quiz-answer.is-correct:hover {
+    color: #fff !important; background: rgba(26,177,111,.2) !important;
+    border: 2px solid #22c982 !important; box-shadow: none !important;
+}
+.quiz-game .quiz-answer.is-correct::after { content: '✓'; display: flex; align-items: center; justify-content: center; color: #fff; background: #1689ed; border-color: #1689ed; font-size: 14px; font-weight: 900; }
+.quiz-game .quiz-answer.is-wrong,
+.quiz-game .quiz-answer.is-wrong:hover {
+    color: #fff !important; background: rgba(239,75,97,.18) !important;
+    border: 2px solid #f05b72 !important; box-shadow: none !important;
+}
+.quiz-game .quiz-answer.is-wrong::after { content: '×'; display: flex; align-items: center; justify-content: center; color: #fff; background: #e84f69; border-color: #e84f69; font-size: 17px; font-weight: 900; }
+.quiz-game .quiz-explanation { color: #e8efff; background: rgba(255,255,255,.08); border-left: 4px solid #35b8dc; border-radius: 12px; text-align: left; }
+.quiz-game .quiz-decoration { position: absolute; inset: auto 0 0; height: 22px; pointer-events: none; }
+.quiz-game .quiz-decoration i { position: absolute; bottom: -16px; width: 15px; height: 15px; border-radius: 50%; background: #1689ed; opacity: .8; }
+.quiz-game .quiz-decoration i:nth-child(1) { left: 5%; background: #19b9c5; width: 9px; height: 9px; }
+.quiz-game .quiz-decoration i:nth-child(2) { left: 15%; background: #e84c91; width: 19px; height: 19px; }
+.quiz-game .quiz-decoration i:nth-child(3) { left: 73%; background: #1689ed; }
+.quiz-game .quiz-decoration i:nth-child(4) { left: 86%; background: #20b98b; width: 10px; height: 10px; }
+.quiz-game .quiz-decoration i:nth-child(5) { left: 95%; background: #e84c91; width: 7px; height: 7px; }
+
+.quiz-game .quiz-result-card { color: #f5f7ff; background: rgba(255,255,255,.055); border: 1px solid rgba(255,255,255,.1); box-shadow: none; }
+.quiz-game .quiz-result-title { color: #fff; }
+.quiz-game .quiz-result-score { color: #55c99a; text-shadow: none; }
+.quiz-game .quiz-result-score-total { color: #aebbd9; }
+.quiz-game .quiz-result-text { color: #c4cde5; }
+.quiz-game .quiz-btn-primary { background: linear-gradient(110deg, #1689ed, #0874dc); box-shadow: 0 5px 16px rgba(0,112,220,.25); }
+.quiz-game .quiz-btn-secondary { color: #e5edff; background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.18); }
+
+@media (max-width: 600px) {
+    .quiz-game { width: 100%; margin: 10px auto; padding: 20px 15px 26px; border-radius: 24px; }
+    .quiz-game .quiz-topics { gap: 9px; }
+    .quiz-game .quiz-topic-btn { min-height: 58px; padding: 12px 7px; font-size: 13px; }
+    .quiz-game .quiz-count-options { gap: 6px; }
+    .quiz-game .quiz-count-btn { min-height: 78px; border-radius: 12px; }
+    .quiz-game .quiz-count-btn strong { font-size: 22px; }
+    .quiz-game .quiz-count-btn span { font-size: 10px; }
+    .quiz-game .quiz-header { margin-bottom: 14px; }
+    .quiz-game .quiz-progress { font-size: 13px; }
+    .quiz-game .quiz-back-btn { min-height: 34px; padding: 7px 10px; font-size: 12px; }
+    .quiz-game .quiz-timer-bar { height: 40px; margin-bottom: 18px; }
+    .quiz-game .quiz-question { padding: 17px 15px; margin-bottom: 16px; border-radius: 24px; }
+    .quiz-game .quiz-question p { font-size: 17px; }
+    .quiz-game .quiz-answer { min-height: 55px; padding: 12px 46px 12px 15px; font-size: 14px; border-radius: 15px; }
+    .quiz-game .quiz-answer::after { right: 12px; width: 20px; height: 20px; }
+}
+
+/* ==========================================
+   ИСПРАВЛЕНИЕ ПОДСВЕТКИ ОТВЕТОВ НА ТЕЛЕФОНАХ
+   ========================================== */
+
+@media (hover: none), (pointer: coarse) {
+
+    /* Убираем залипающую подсветку после касания */
+    .quiz-game .quiz-answer:hover:not(:disabled),
+    .quiz-game .quiz-answer:active,
+    .quiz-game .quiz-answer:focus,
+    .quiz-game .quiz-answer:focus-visible {
+        color: #f5f7ff !important;
+        background: rgba(255,255,255,.035) !important;
+        border-color: #315d7b !important;
+        outline: none !important;
+        box-shadow: none !important;
+        transform: none !important;
+    }
+
+    /* Правильный ответ */
+    .quiz-game .quiz-answer.is-correct,
+    .quiz-game .quiz-answer.is-correct:hover,
+    .quiz-game .quiz-answer.is-correct:focus,
+    .quiz-game .quiz-answer.is-correct:active {
+        color: #fff !important;
+        background: rgba(26,177,111,.2) !important;
+        border-color: #22c982 !important;
+    }
+
+    /* Неправильный ответ */
+    .quiz-game .quiz-answer.is-wrong,
+    .quiz-game .quiz-answer.is-wrong:hover,
+    .quiz-game .quiz-answer.is-wrong:focus,
+    .quiz-game .quiz-answer.is-wrong:active {
+        color: #fff !important;
+        background: rgba(239,75,97,.18) !important;
+        border-color: #f05b72 !important;
+    }
+}
+
+/* Наведение оставляем для компьютеров с мышью */
+@media (hover: hover) and (pointer: fine) {
+
+    .quiz-game .quiz-answer:hover:not(:disabled) {
+        color: #fff !important;
+        background: rgba(24,139,220,.15) !important;
+        border-color: #1689ed !important;
+        transform: translateY(-1px);
+    }
+}
+
+/* ==========================================
+   🐍 БОЛЬШОЕ ИГРОВОЕ ПОЛЕ ЗМЕЙКИ
+   Для компьютеров, планшетов и смартфонов
+   ========================================== */
+
+.snake-board-wrapper {
+    display: flex !important;
+    justify-content: center;
+    align-items: center;
+    width: 100%;
+    max-width: 100%;
+    margin: 15px auto 20px;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+.standalone-mini-game-content .snake-canvas {
+    display: block;
+    width: 100% !important;
+    max-width: 600px !important;
+    height: auto !important;
+    aspect-ratio: 1 / 1;
+    box-sizing: border-box;
+    border: 3px solid #6040a8;
+    border-radius: 14px;
+    box-shadow: 0 5px 0 #d6c5f5;
+    background: #f8f2ff;
+    touch-action: none;
+}
+
+/* Телефоны */
+@media (max-width: 600px) {
+
+    .standalone-mini-game-content .snake-game {
+        width: 100%;
+        max-width: 100%;
+        padding: 0;
+    }
+
+    .snake-board-wrapper {
+        width: 100%;
+        margin: 12px auto 18px;
+    }
+
+    .standalone-mini-game-content .snake-canvas {
+        width: 100% !important;
+        max-width: 600px !important;
+        height: auto !important;
+        aspect-ratio: 1 / 1;
+        border-width: 2px;
+        border-radius: 10px;
+    }
+}
+
+/* Планшеты */
+@media (min-width: 601px) and (max-width: 1024px) {
+
+    .standalone-mini-game-content .snake-canvas {
+        width: 100% !important;
+        max-width: 600px !important;
+    }
+}
+
+/* =========================================
+   ЧАТ ИГРЫ «РИСУЙ И УГАДЫВАЙ»
+   ========================================= */
+
+.draw-layout {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) clamp(200px, 20%, 250px); /* было 220–280 */
+    align-items: start;
+    gap: 12px;
+    width: 100%;
+    min-width: 0;
+}
+
+.draw-layout > .draw-chat {
+    grid-column: 2;
+    grid-row: 1;
+    width: 100%;
+    min-width: 0;
+    height: 420px;       /* было 520px */
+    max-height: 420px;
+    align-self: start;
+    position: sticky;
+    top: 16px;
+}
+
+/* Карточка холста */
+.draw-layout > .draw-board-card {
+    grid-column: 1;
+    grid-row: 1;
+    width: 100%;
+    min-width: 0;
+    max-width: none;
+}
+
+.draw-chat {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    max-height: 100%;
+    overflow: hidden;
+    border: 1px solid var(--draw-border);
+    border-radius: 20px;
+    background: #fff;
+    color: #2b2147;
+    box-shadow: 0 8px 24px rgba(56, 40, 105, 0.05);
+}
+
+.draw-chat-messages {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;                 /* меньше отступ между сообщениями */
+    padding: 8px 10px;
+    overflow-y: auto;
+    min-height: 0;
+    flex: 1 1 auto;
+}
+
+.draw-chat-message {
+    padding: 4px 0;           /* минимум вертикальных отступов */
+    border: 0;                /* убираем рамку */
+    border-radius: 0;
+    background: transparent;  /* убираем фон */
+    color: #2b2147;
+    overflow-wrap: anywhere;
+}
+
+.draw-chat-message.is-guess {
+    /* можно слегка подсветить только сообщения-попытки угадать */
+    background: transparent;
+}
+
+.draw-chat-message-header {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 6px;
+    margin-bottom: 0;
+    font-size: 11px;
+    color: #65558f;
+}
+
+.draw-chat-message-header strong {
+    font-weight: 600;
+    color: #6045cb;           /* имя — акцентным цветом, как ник в чате */
+}
+
+.draw-chat-message-header time {
+    color: #aaa3b6;
+    font-size: 9px;
+}
+
+.draw-chat-message-text {
+    color: #2b2147 !important;
+    font-size: 13px;
+    line-height: 1.35;
+    white-space: pre-wrap;
+    margin-top: 1px;
+}
+
+/* Карточка холста: чтобы холст не вытягивал всю строку по высоте */
+.draw-board-card {
+    display: flex;
+    flex-direction: column;
+    align-self: start;
+    padding: 12px;
+}
+
+.draw-chat-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 14px;
+    border-bottom: 1px solid #eeeaf5;
+    background: #faf8ff;
+    color: #2b2147;
+}
+
+.draw-chat-title {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    color: #2b2147;
+    font-size: 14px;
+}
+
+.draw-chat-title strong {
+    color: #2b2147;
+}
+
+.draw-chat-close {
+    display: none;
+    border: 0;
+    background: transparent;
+    color: #777;
+    font-size: 20px;
+    cursor: pointer;
+}
+
+.draw-chat-empty {
+    margin: auto;
+    padding: 16px 10px;
+    color: #9992aa;
+    font-size: 12px;
+    text-align: center;
+}
+
+.draw-chat-form {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 10px;
+    border-top: 1px solid #eeeaf5;
+    background: #fff;
+}
+
+.draw-chat-form input {
+    flex: 1;
+    min-width: 0;
+    height: 38px;
+    padding: 0 10px;
+    border: 1px solid #e5e0ef;
+    border-radius: 10px;
+    outline: none;
+    font-size: 12px;
+    color: #2b2147;
+    background: #fff;
+}
+
+.draw-chat-form input::placeholder {
+    color: #9992aa;
+}
+
+.draw-chat-form input:focus {
+    border-color: #8d78e8;
+}
+
+.draw-chat-form button {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    border: 0;
+    border-radius: 10px;
+    background: #eee9ff;
+    color: #6045cb;
+    font-size: 15px;
+    cursor: pointer;
+}
+
+.draw-chat-form button.draw-chat-send,
+.draw-chat-form button.draw-chat-guess {
+    background: linear-gradient(135deg, #7962e8, #6045cb);
+    color: #fff;
+}
+
+.draw-chat-form button:disabled {
+    opacity: .45;
+    cursor: not-allowed;
+}
+
+.draw-chat-hint {
+    padding: 0 10px 10px;
+    color: #9992aa;
+    font-size: 9px;
+    line-height: 1.4;
+    background: #fff;
+}
+
+.draw-chat-emoji-panel {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    padding: 8px 10px;
+    border-top: 1px solid #eeeaf5;
+    background: #fff;
+}
+
+.draw-chat-emoji-panel button {
+    width: 30px;
+    height: 30px;
+    border: 0;
+    border-radius: 7px;
+    background: #f5f2fc;
+    font-size: 17px;
+    cursor: pointer;
+}
+
+/* Кнопка-стрелочка на холсте (только мобильные) */
+.draw-chat-toggle {
+    display: none;
+}
+
+/* =========================================
+   ТЕЛЕФОНЫ И НЕБОЛЬШИЕ ЭКРАНЫ
+   ========================================= */
+
+@media (max-width: 760px) {
+    .draw-layout {
+        display: block !important;
+    }
+
+    .draw-layout > .draw-board-card {
+        width: 100%;
+        max-width: none;
+    }
+
+    .draw-canvas-wrapper {
+        position: relative;
+        width: 100%;
+        min-width: 0;
+        flex: 0 0 auto;
+    }
+
+    .draw-canvas {
+        display: block;
+        width: 100%;
+        height: auto;
+        aspect-ratio: 4 / 3;
+        max-height: 55vh;
+    }
+
+    /* Стрелочка на холсте */
+    .draw-chat-toggle {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        position: absolute;
+        top: 10px;
+        right: 10px;
+        z-index: 1002;
+        width: 40px;
+        height: 40px;
+        border: 0;
+        border-radius: 50%;
+        background: linear-gradient(135deg, #7962e8, #6045cb);
+        box-shadow: 0 4px 12px rgba(56, 40, 105, .3);
+        color: #fff;
+        font-size: 18px;
+        cursor: pointer;
+        padding: 0;
+    }
+
+    .draw-chat-toggle span[data-draw-chat-unread] {
+        display: none;
+    }
+
+    .draw-chat-toggle-icon {
+        display: inline-block;
+        line-height: 1;
+        transition: transform .25s ease;
+    }
+
+    /* Чат выезжает снизу, НЕ закрывая весь экран */
+    .draw-chat {
+        position: fixed;
+        z-index: 1001;
+        right: 0;
+        bottom: 0;
+        left: 0;
+        height: min(45vh, 380px);
+        max-height: 380px;
+        min-height: 0;
+        border-radius: 20px 20px 0 0;
+        box-shadow: 0 -8px 30px rgba(35, 25, 70, .25);
+        transform: translateY(110%);
+        visibility: hidden;
+        transition: transform .25s ease, visibility .25s ease;
+        background: #fff;
+        color: #2b2147;
+    }
+
+    .draw-chat.is-open {
+        transform: translateY(0);
+        visibility: visible;
+    }
+
+    .draw-chat-messages {
+        max-height: none;
+    }
+
+    .draw-chat-close {
+        display: block;
+    }
+
+    .draw-chat-header {
+        padding: 11px 15px;
+    }
+
+    .draw-chat-messages {
+        padding: 10px;
+    }
+
+    .draw-chat-form {
+        padding: 8px;
+    }
+
+    .draw-chat-hint {
+        padding-bottom: 8px;
+    }
+
+    .draw-board-hint {
+        display: none; /* Освобождаем место */
+    }
+}
+
+@media (max-width: 380px) {
+    .draw-chat-form {
+        gap: 4px;
+    }
+
+    .draw-chat-form button {
+        width: 34px;
+        height: 36px;
+    }
+
+    .draw-chat-form input {
+        height: 36px;
+        font-size: 11px;
+    }
+}
+
+.draw-chat-header {
+    padding: 10px 12px;
+}
+
+.draw-chat-title {
+    font-size: 13px;
+}
+
+.draw-chat-form {
+    padding: 6px 8px;
+    gap: 5px;
+}
+
+.draw-chat-form input {
+    height: 34px;
+    font-size: 12px;
+    padding: 0 9px;
+}
+
+.draw-chat-form button {
+    width: 34px;
+    height: 34px;
+    font-size: 14px;
+}
+
+.draw-chat-hint {
+    padding: 0 8px 8px;
+    font-size: 9px;
+}
+
+/* Ряд кнопок под холстом */
+.draw-controls {
+    padding: 8px 0 0;
+}
+
+.draw-controls-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    justify-content: flex-start;
+}
+
+/* Компактные, но не узкие кнопки */
+.draw-controls-row .button {
+    flex: 0 1 auto;              /* не растягиваются и не сжимаются в узкие */
+    min-width: 92px;             /* чтобы текст не обрезался */
+    padding: 7px 12px;
+    font-size: 12.5px;
+    line-height: 1.2;
+    border-radius: 10px;
+    white-space: nowrap;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    box-shadow: 0 2px 6px rgba(56, 40, 105, .08);
+    transition: transform .15s ease, box-shadow .15s ease, background .15s ease;
+}
+
+.draw-controls-row .button:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 4px 10px rgba(56, 40, 105, .14);
+}
+
+.draw-controls-row .button:active {
+    transform: translateY(0);
+    box-shadow: 0 2px 6px rgba(56, 40, 105, .1);
+}
+
+/* Ластик/Карандаш — акцентный вариант */
+.draw-controls-row .draw-eraser-button {
+    background: #f5f2fc;
+    color: #6045cb;
+    border: 1px solid #e5defa;
+}
+
+.draw-controls-row .draw-eraser-button[aria-pressed="true"] {
+    background: linear-gradient(135deg, #7962e8, #6045cb);
+    color: #fff;
+    border-color: transparent;
+}
+
+/* Очистить — нейтральная */
+.draw-controls-row .button.secondary-button {
+    background: #f7f6fb;
+    color: #4b3f73;
+    border: 1px solid #e5e0ef;
+}
+
+/* Пропустить — основная (акцент) */
+.draw-controls-row .button[data-draw-skip] {
+    background: linear-gradient(135deg, #7962e8, #6045cb);
+    color: #fff;
+    border: 0;
+}
+
+.draw-controls-row .button:disabled {
+    opacity: .5;
+    cursor: not-allowed;
+    transform: none;
+    box-shadow: none;
+}
+
+
+@media (max-width: 760px) {
+
+    .draw-layout {
+        display: flex !important;
+        flex-direction: column;
+        width: 100%;
+        gap: 8px;
+    }
+
+    .draw-layout > .draw-board-card {
+        width: 100%;
+        max-width: none;
+    }
+
+    .draw-board-card {
+        padding: 8px;
+        min-width: 0;
+    }
+
+    .draw-board-hint {
+        display: none;
+    }
+
+    .draw-canvas-wrapper {
+        position: relative;
+        width: 100%;
+        min-width: 0;
+        flex: 0 0 auto;
+    }
+
+    .draw-canvas {
+        display: block;
+        width: 100%;
+        height: auto;
+        aspect-ratio: 5 / 3;
+        max-height: 65vh;
+        object-fit: contain;
+        touch-action: none;
+    }
+
+    .draw-chat-toggle {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        position: absolute;
+        top: 8px;
+        right: 8px;
+        z-index: 20;
+        width: 34px;
+        height: 34px;
+        border: 0;
+        border-radius: 50%;
+        background: linear-gradient(135deg, #7962e8, #6045cb);
+        box-shadow: 0 4px 12px rgba(56, 40, 105, .3);
+        color: #fff;
+        font-size: 16px;
+        cursor: pointer;
+        padding: 0;
+    }
+
+    .draw-chat-toggle span[data-draw-chat-unread] {
+        display: none;
+    }
+
+    .draw-chat-toggle-icon {
+        display: inline-block;
+        line-height: 1;
+        transition: transform .25s ease;
+    }
+
+    .draw-controls {
+        padding: 6px 0 0;
+    }
+
+    .draw-controls-row {
+        display: flex;
+        flex-wrap: nowrap;
+        gap: 5px;
+    }
+
+    .draw-controls-row .button {
+        flex: 1 1 0;
+        min-width: 0;
+        padding: 6px 7px;
+        font-size: 11px;
+        line-height: 1.15;
+        border-radius: 9px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .draw-controls-row .button.draw-eraser-button {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 4px;
+    }
+
+    .draw-chat {
+        display: none;
+        width: 100%;
+        height: 190px;
+        max-height: 190px;
+        min-height: 0;
+        flex-direction: column;
+        margin: 0;
+        padding: 0;
+        border-radius: 12px;
+        box-shadow: none;
+        background: #fff;
+        color: #2b2147;
+        overflow: hidden;
+        opacity: 0;
+    }
+
+    /* При открытии появляется под игровыми кнопками */
+    .draw-chat.is-open {
+        display: flex;
+        opacity: 1;
+        box-shadow: 0 3px 12px rgba(35, 25, 70, .12);
+        border: 1px solid #e8e3f5;
+    }
+
+    .draw-chat-messages {
+        flex: 1 1 auto;
+        min-height: 0;
+        overflow-y: auto;
+        -webkit-overflow-scrolling: touch;
+        padding: 6px 9px;
+    }
+
+    .draw-chat-header,
+    .draw-chat-form,
+    .draw-chat-hint,
+    .draw-chat-emoji-panel {
+        flex: 0 0 auto;
+    }
+
+    .draw-chat-close {
+        display: block;
+    }
+
+    .draw-chat-header {
+        padding: 7px 10px;
+    }
+
+    .draw-chat-form {
+        padding: 6px;
+        gap: 5px;
+    }
+
+    .draw-chat-hint {
+        padding-bottom: 5px;
+    }
+}
+
+@media (max-width: 380px) {
+
+    .draw-controls-row .button {
+        padding: 5px 5px;
+        font-size: 10px;
+    }
+
+    .draw-chat.is-open {
+        height: 170px;
+        max-height: 170px;
+    }
+
+    .draw-chat-form {
+        gap: 4px;
+    }
+
+    .draw-chat-form button {
+        width: 34px;
+        height: 36px;
+    }
+
+    .draw-chat-form input {
+        height: 36px;
+        font-size: 11px;
+    }
+}
+
+/* Горизонтальная ориентация телефона */
+
+@media (max-width: 950px) and (orientation: landscape) {
+
+    .draw-layout {
+        gap: 5px;
+    }
+
+    .draw-board-card {
+        padding: 5px;
+    }
+
+    .draw-canvas {
+        max-height: 52vh;
+        aspect-ratio: 5 / 3;
+    }
+
+    .draw-chat.is-open {
+        height: 105px;
+        max-height: 105px;
+    }
+
+    .draw-chat-header {
+        padding: 4px 9px;
+    }
+
+    .draw-chat-messages {
+        padding: 4px 8px;
+    }
+
+    .draw-chat-form {
+        padding: 4px;
+    }
+}
+
+@media (max-width: 760px) {
+    .draw-players-card {
+        padding: 8px 10px;
+    }
+
+    .draw-chat.is-open {
+        height: 240px;
+        max-height: 240px;
+    }
+}
+
+@media (max-width: 380px) {
+    .draw-chat.is-open {
+        height: 210px;
+        max-height: 210px;
+    }
+}
+
+@media (max-width: 950px) and (orientation: landscape) {
+    .draw-chat.is-open {
+        height: 150px;
+        max-height: 150px;
+    }
 }

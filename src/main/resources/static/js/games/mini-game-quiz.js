@@ -2,7 +2,6 @@
 (function () {
     'use strict';
 
-    const QUESTION_COUNT = 5;
     const TIME_LIMIT_MS = 30000;
 
     function initQuizGame(root) {
@@ -48,11 +47,14 @@
             deadline: 0,
             answered: false,
             lastTopic: null,
+            selectedTopic: null,
+            selectedCount: 10,
             attemptToken: null,
             savingFailed: false,
             starting: false,
             screens: {
                 topics: root.querySelector('[data-screen="topics"]'),
+                count: root.querySelector('[data-screen="count"]'),
                 question: root.querySelector('[data-screen="question"]'),
                 result: root.querySelector('[data-screen="result"]')
             }
@@ -60,6 +62,9 @@
 
         const el = {
             topicButtons: root.querySelectorAll('.quiz-topic-btn'),
+            countButtons: root.querySelectorAll('.quiz-count-btn'),
+            countNote: root.querySelector('[data-role="count-note"]'),
+            startBtn: root.querySelector('[data-action="start-quiz"]'),
             restartBtn: root.querySelector('[data-action="restart"]'),
             progress: root.querySelector('[data-role="progress"]'),
             timer: root.querySelector('[data-role="timer"]'),
@@ -162,7 +167,53 @@
             );
         }
 
-        async function startTopic(topic) {
+        function chooseTopic(topic) {
+            const pool = poolByTopic(topic);
+            if (pool.length === 0) {
+                alert('Для этой темы пока нет вопросов!');
+                return;
+            }
+
+            state.selectedTopic = topic;
+            state.selectedCount = 10;
+            updateCountOptions(pool.length);
+            showScreen('count');
+        }
+
+        function updateCountOptions(availableCount) {
+            el.countButtons.forEach(btn => {
+                const count = Number(btn.dataset.questionCount);
+                const unavailable = count > availableCount;
+                btn.disabled = unavailable;
+                btn.classList.toggle('is-selected', count === state.selectedCount && !unavailable);
+            });
+
+            if (state.selectedCount > availableCount) {
+                state.selectedCount = [20, 15, 10, 5].find(count => count <= availableCount) || availableCount;
+            }
+
+            el.countButtons.forEach(btn => {
+                btn.classList.toggle('is-selected', Number(btn.dataset.questionCount) === state.selectedCount);
+            });
+
+            if (availableCount < 5) {
+                el.countNote.textContent = 'В этой теме пока недостаточно вопросов. Попробуйте тему «Ассорти».';
+                el.startBtn.disabled = true;
+            } else {
+                el.countNote.textContent = 'Выбрано ' + state.selectedCount + ' ' + questionWord(state.selectedCount) + ' · доступно: ' + availableCount;
+                el.startBtn.disabled = false;
+            }
+        }
+
+        function questionWord(count) {
+            const mod10 = count % 10;
+            const mod100 = count % 100;
+            if (mod10 === 1 && mod100 !== 11) return 'вопрос';
+            if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return 'вопроса';
+            return 'вопросов';
+        }
+
+        async function startTopic(topic, requestedCount) {
             if (state.starting) return;
 
             // Отменяем все действия предыдущей игры.
@@ -185,7 +236,7 @@
             state.starting = true;
 
             try {
-                const selectedQuestions = shuffle(pool).slice(0, QUESTION_COUNT);
+                const selectedQuestions = shuffle(pool).slice(0, Math.min(requestedCount || state.selectedCount, pool.length));
 
                 const token = await post('/mini-game/quiz/start', {
                     miniGameId: miniGameId,
@@ -229,7 +280,7 @@
             }
 
             el.progress.textContent =
-                (state.index + 1) + ' / ' + state.queue.length;
+                'Вопрос ' + (state.index + 1) + ' / ' + state.queue.length;
 
             el.questionText.textContent = q.text;
 
@@ -281,11 +332,11 @@
                 (left / TIME_LIMIT_MS * 100) + '%';
 
             if (sec <= 10 && sec > 0) {
-                el.timerFill.style.backgroundColor = '#e74c3c';
-                el.timer.style.color = '#e74c3c';
+                el.timerFill.classList.add('is-warning');
+                el.timer.classList.add('is-warning');
             } else {
-                el.timerFill.style.backgroundColor = '#4caf50';
-                el.timer.style.color = '#2c3e50';
+                el.timerFill.classList.remove('is-warning');
+                el.timer.classList.remove('is-warning');
             }
 
             if (left <= 0) {
@@ -534,10 +585,29 @@
         }
 
         el.topicButtons.forEach(btn => {
+            btn.addEventListener('click', () => chooseTopic(btn.dataset.topic));
+        });
+
+        el.countButtons.forEach(btn => {
             btn.addEventListener('click', () => {
-                startTopic(btn.dataset.topic);
+                if (btn.disabled) return;
+                state.selectedCount = Number(btn.dataset.questionCount);
+                el.countButtons.forEach(option => {
+                    option.classList.toggle('is-selected', option === btn);
+                });
+                const available = poolByTopic(state.selectedTopic).length;
+                el.countNote.textContent = 'Выбрано ' + state.selectedCount + ' ' + questionWord(state.selectedCount) + ' · доступно: ' + available;
             });
         });
+
+        if (el.startBtn) {
+            el.startBtn.addEventListener('click', () => {
+                if (state.selectedTopic) startTopic(state.selectedTopic, state.selectedCount);
+            });
+        }
+
+        const backToTopicsFromCount = root.querySelector('[data-action="back-to-topics"]');
+        if (backToTopicsFromCount) backToTopicsFromCount.addEventListener('click', () => showScreen('topics'));
 
         root.querySelectorAll('[data-action="to-topics"]').forEach(btn => {
             btn.addEventListener('click', backToTopics);
@@ -546,7 +616,7 @@
         if (el.restartBtn) {
             el.restartBtn.addEventListener('click', () => {
                 if (state.lastTopic) {
-                    startTopic(state.lastTopic);
+                    startTopic(state.lastTopic, state.selectedCount);
                 }
             });
         }

@@ -15,4 +15,9 @@ public interface QuizAttemptRepository extends JpaRepository<QuizAttempt, Long> 
     );
 
     long countByUserAndPerfectTrue(User user);
+
+    long countByUserAndTotalQuestionsAndPerfectTrue(
+            User user,
+            int totalQuestions
+    );
 }

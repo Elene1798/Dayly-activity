@@ -89,7 +89,6 @@
                 <div class="draw-room-code">
                     <strong data-draw-room-code>—</strong>
 
-                    <!-- ЗАМЕНИТЕ ЭТУ КНОПКУ -->
                     <button type="button"
                             class="spy-copy-button"
                             data-draw-copy
@@ -110,7 +109,6 @@
                         </svg>
                     </button>
                 </div>
-                <!-- Добавьте этот блок для текстового подтверждения -->
                 <span class="spy-copy-feedback" data-draw-copy-feedback aria-live="polite"></span>
             </div>
         </div>
@@ -129,7 +127,6 @@
             </div>
         </div>
 
-
         <div class="draw-word-banner" data-draw-word hidden>
             <span class="draw-word-icon">💡</span>
             <div>
@@ -138,73 +135,128 @@
             </div>
         </div>
 
-        <div class="draw-board-card">
-            <div class="draw-board-heading">
-                <span>🖌️</span>
-                <span>Игровой холст</span>
-                <span class="draw-board-hint">Рисуй пальцем или мышкой</span>
-            </div>
+        <div class="draw-layout">
+            <div class="draw-board-card">
+                <div class="draw-board-heading">
+                    <span>🖌️</span>
+                    <span>Игровой холст</span>
+                    <span class="draw-board-hint">Рисуй пальцем или мышкой</span>
+                </div>
 
-            <div class="draw-canvas-wrapper">
-                <canvas class="draw-canvas"
-                        width="1000"
-                        height="600"
-                        data-draw-canvas></canvas>
-            </div>
+                <div class="draw-canvas-wrapper">
+                    <canvas class="draw-canvas"
+                            width="1000"
+                            height="600"
+                            data-draw-canvas></canvas>
 
-            <div class="draw-controls">
-                <div class="draw-controls-row"
-                     data-draw-painter-controls
-                     hidden>
+                    <!-- Стрелочка чата на холсте (видна только на мобильных) -->
                     <button type="button"
-                            class="button secondary-button draw-eraser-button"
-                            data-draw-eraser
-                            aria-pressed="false"
-                            title="Включить или выключить ластик">
-                        🩹 Ластик
-                    </button>
-
-                    <button type="button"
-                            class="button secondary-button"
-                            data-draw-clear>
-                        🗑 Очистить
-                    </button>
-
-                    <button type="button"
-                            class="button"
-                            data-draw-skip>
-                        ⏭ Пропустить
+                            class="draw-chat-toggle"
+                            data-draw-chat-toggle
+                            aria-expanded="false"
+                            aria-label="Открыть чат">
+                        <span class="draw-chat-toggle-icon">⌄</span>
+                        <span data-draw-chat-unread hidden>0</span>
                     </button>
                 </div>
 
-                <button type="button"
-                        class="button draw-next-button"
-                        data-draw-next
-                        hidden>
-                    ➡️ Следующее слово
-                </button>
-            </div>
+                <div class="draw-controls">
+                    <div class="draw-controls-row"
+                         data-draw-painter-controls
+                         hidden>
+                        <button type="button"
+                                class="button secondary-button draw-eraser-button"
+                                data-draw-eraser
+                                aria-pressed="false"
+                                title="Включить или выключить ластик">
+                            🩹 Ластик
+                        </button>
 
-            <!-- Угадывают все, кроме художника -->
-            <div class="draw-guess" data-draw-guess-controls hidden>
-                <label for="drawGuessInput">
-                    Как думаешь, что нарисовано?
-                </label>
+                        <button type="button"
+                                class="button secondary-button"
+                                data-draw-clear>
+                            🗑 Очистить
+                        </button>
 
-                <div class="draw-guess-form">
+                        <button type="button"
+                                class="button"
+                                data-draw-skip>
+                            ⏭ Пропустить
+                        </button>
+                    </div>
+
+                    <button type="button"
+                            class="button draw-next-button"
+                            data-draw-next
+                            hidden>
+                        ➡️ Следующее слово
+                    </button>
+                </div>
+            </div><!-- /draw-board-card -->
+
+            <aside class="draw-chat" data-draw-chat>
+                <div class="draw-chat-header">
+                    <div class="draw-chat-title">
+                        <span>💬</span>
+                        <strong>Общий чат</strong>
+                    </div>
+
+                    <button type="button"
+                            class="draw-chat-close"
+                            data-draw-chat-close
+                            aria-label="Закрыть чат">
+                        ✕
+                    </button>
+                </div>
+
+                <div class="draw-chat-messages"
+                     data-draw-chat-messages
+                     aria-live="polite">
+                    <div class="draw-chat-empty" data-draw-chat-empty>
+                        Сообщения появятся здесь.
+                    </div>
+                </div>
+
+                <div class="draw-chat-emoji-panel"
+                     data-draw-chat-emoji-panel
+                     hidden>
+                    <button type="button" data-draw-emoji="😀">😀</button>
+                    <button type="button" data-draw-emoji="😂">😂</button>
+                    <button type="button" data-draw-emoji="😍">😍</button>
+                    <button type="button" data-draw-emoji="🤔">🤔</button>
+                    <button type="button" data-draw-emoji="👍">👍</button>
+                    <button type="button" data-draw-emoji="👏">👏</button>
+                    <button type="button" data-draw-emoji="❤️">❤️</button>
+                    <button type="button" data-draw-emoji="🎨">🎨</button>
+                    <button type="button" data-draw-emoji="🔥">🔥</button>
+                    <button type="button" data-draw-emoji="🥳">🥳</button>
+                </div>
+
+                <form class="draw-chat-form" data-draw-chat-form>
+                    <button type="button"
+                            class="draw-chat-emoji-button"
+                            data-draw-chat-emoji-toggle
+                            aria-label="Выбрать эмодзи">
+                        😊
+                    </button>
+
                     <input type="text"
-                           id="drawGuessInput"
-                           data-draw-guess-input
-                           placeholder="Твой вариант ответа..."
+                           data-draw-chat-input
+                           maxlength="200"
+                           placeholder="Напишите сообщение или ответ..."
                            autocomplete="off">
 
-                    <button type="button"
-                            class="button draw-primary-button"
-                            data-draw-guess-submit>
-                        ✓ Угадать
+                    <button type="submit"
+                            class="draw-chat-send"
+                            data-draw-chat-send>
+                        ➤
                     </button>
+                </form>
+
+                <div class="draw-chat-hint" data-draw-chat-hint>
+                    Здесь можно общаться и угадывать слово.
                 </div>
-            </div>
+            </aside>
         </div>
 
         <p class="draw-status"

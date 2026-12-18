@@ -86,11 +86,10 @@ function initializeSnakeGame(game) {
     });
 
     // Увеличенные ячейки для мобилок
-    const isMobile = window.innerWidth <= 600;
-    const CELL = isMobile ? 32 : 20;
+    const CELL = 20;
 
-    canvas.width = isMobile ? 288 : 400;
-    canvas.height = isMobile ? 288 : 400;
+    canvas.width = 600;
+    canvas.height = 600;
 
     const COLS = canvas.width / CELL;
     const ROWS = canvas.height / CELL;

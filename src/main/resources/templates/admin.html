@@ -133,6 +133,113 @@
 
     </details>
 
+    <!-- =========================================================
+     ИМПОРТ ЗАНЯТИЙ ИЗ CSV
+     ========================================================= -->
+
+    <details class="admin-section-toggle" data-section="activity-import">
+
+        <summary class="admin-section-toggle__header">
+            <span class="admin-section-toggle__icon">📥</span>
+            <span class="admin-section-toggle__title">
+            Импорт занятий из CSV
+        </span>
+            <span class="admin-section-toggle__arrow">▼</span>
+        </summary>
+
+        <div class="admin-section-toggle__body">
+
+            <p class="admin-subtitle">
+                Добавь сразу несколько занятий из CSV-файла.
+                Существующие занятия не будут удалены или изменены.
+            </p>
+
+            <p>
+                <a th:href="@{/admin/activities/template}"
+                   class="mini-game-tasks-button">
+                    📄 Скачать шаблон CSV
+                </a>
+            </p>
+
+            <form th:action="@{/admin/activities/import}"
+                  method="post"
+                  enctype="multipart/form-data">
+
+                <label for="activityCsvFile">
+                    Выбери CSV-файл:
+                </label>
+
+                <input type="file"
+                       id="activityCsvFile"
+                       name="file"
+                       accept=".csv,text/csv"
+                       required>
+
+                <p class="admin-subtitle">
+                    Формат: UTF-8, разделитель — точка с запятой.
+                    Максимальный размер — 5 МБ.
+                </p>
+
+                <button type="submit" class="button">
+                    📥 Импортировать занятия
+                </button>
+
+            </form>
+
+            <div class="admin-alert admin-alert--success"
+                 th:if="${param.activityImportAdded != null}">
+
+                ✓ Добавлено занятий:
+                <strong th:text="${param.activityImportAdded[0]}">0</strong>
+
+                <span> · Пропущено строк: </span>
+
+                <strong th:text="${param.activityImportSkipped[0]}">0</strong>
+
+            </div>
+
+            <div class="admin-alert admin-alert--error"
+                 th:if="${param.activityImportError != null}">
+
+            <span th:switch="${param.activityImportError[0]}">
+                <span th:case="'file-empty'">
+                    ⚠️ Файл не выбран или он пустой.
+                </span>
+                <span th:case="'file-too-big'">
+                    ⚠️ Размер файла превышает 5 МБ.
+                </span>
+                <span th:case="'invalid-headers'">
+                    ⚠️ В CSV отсутствуют обязательные столбцы.
+                </span>
+                <span th:case="'parse-error'">
+                    ⚠️ Не удалось обработать CSV-файл.
+                </span>
+                <span th:case="*">
+                    ⚠️ Произошла ошибка импорта.
+                </span>
+            </span>
+
+            </div>
+
+            <div class="admin-alert admin-alert--error"
+                 th:if="${activityImportErrors != null
+                     and !#lists.isEmpty(activityImportErrors)}">
+
+                <strong>Пропущенные строки и ошибки:</strong>
+
+                <ul>
+                    <li th:each="error : ${activityImportErrors}"
+                        th:text="${error}">
+                        Ошибка
+                    </li>
+                </ul>
+
+            </div>
+
+        </div>
+
+    </details>
+
 
     <!-- =========================================================
          2. МИНИ-ИГРЫ

@@ -6,7 +6,11 @@
 
     <!-- Экран 1: выбор темы -->
     <div class="quiz-screen" data-screen="topics">
-        <h3>Выбери тему</h3>
+        <div class="quiz-intro">
+            <span class="quiz-intro-icon">✦</span>
+            <h3>Выберите тему</h3>
+            <p>Проверьте свои знания и откройте для себя что-то новое</p>
+        </div>
         <div class="quiz-topics">
             <button type="button" class="quiz-topic-btn" data-topic="FLAGS">🚩 Флаги</button>
             <button type="button" class="quiz-topic-btn" data-topic="CAPITALS">🏛️ Столицы</button>
@@ -20,14 +24,44 @@
         </div>
     </div>
 
-    <!-- Экран 2: вопрос -->
-    <div class="quiz-screen" data-screen="question" hidden>
+    <!-- Экран 2: выбор количества вопросов -->
+    <div class="quiz-screen" data-screen="count" hidden>
+        <button type="button" class="quiz-back-btn quiz-count-back" data-action="back-to-topics">← К темам</button>
+        <div class="quiz-intro quiz-count-intro">
+            <span class="quiz-intro-icon">?</span>
+            <h3>Быстро или подольше?</h3>
+            <p>Выберите продолжительность своей викторины</p>
+        </div>
+        <div class="quiz-count-options" role="group" aria-label="Количество вопросов">
+            <button type="button" class="quiz-count-btn" data-question-count="5">
+                <strong>5</strong><span>Быстро</span>
+            </button>
+            <button type="button" class="quiz-count-btn is-selected" data-question-count="10">
+                <strong>10</strong><span>Обычно</span>
+            </button>
+            <button type="button" class="quiz-count-btn" data-question-count="15">
+                <strong>15</strong><span>Подольше</span>
+            </button>
+            <button type="button" class="quiz-count-btn" data-question-count="20">
+                <strong>20</strong><span>Испытание</span>
+            </button>
+        </div>
+        <p class="quiz-count-note" data-role="count-note">Выбрано 10 вопросов</p>
+        <button type="button" class="quiz-start-btn" data-action="start-quiz">Начать викторину <span>→</span></button>
+    </div>
+
+    <!-- Экран 3: вопрос -->
+    <div class="quiz-screen quiz-play-screen" data-screen="question" hidden>
         <div class="quiz-header">
             <button type="button" class="quiz-back-btn" data-action="to-topics">← К темам</button>
-            <span class="quiz-progress" data-role="progress">1 / 5</span>
-            <span class="quiz-timer" data-role="timer">30</span>
+            <span class="quiz-progress" data-role="progress">Вопрос 1 / 10</span>
         </div>
-        <div class="quiz-timer-bar"><div class="quiz-timer-fill" data-role="timer-fill"></div></div>
+
+        <div class="quiz-timer-bar" aria-label="Оставшееся время">
+            <div class="quiz-timer-fill" data-role="timer-fill"></div>
+            <span class="quiz-timer" data-role="timer">30</span>
+            <span class="quiz-timer-icon" aria-hidden="true">◷</span>
+        </div>
 
         <div class="quiz-question">
             <img data-role="image" alt="" class="quiz-image" hidden>
@@ -42,26 +76,23 @@
         </div>
 
         <p class="quiz-explanation" data-role="explanation" hidden></p>
+        <div class="quiz-decoration" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
     </div>
 
-    <!-- Экран 3: результат -->
+    <!-- Экран 4: результат -->
     <div class="quiz-screen" data-screen="result" hidden>
         <div class="quiz-result-card">
             <div class="quiz-result-emoji" data-role="result-emoji">🎉</div>
             <h3 class="quiz-result-title" data-role="result-title">Отличная игра!</h3>
-
             <div class="quiz-result-score">
                 <span data-role="score">0</span>
-                <span class="quiz-result-score-total">/ <span data-role="total">5</span></span>
+                <span class="quiz-result-score-total">/ <span data-role="total">10</span></span>
             </div>
-
             <p class="quiz-result-text" data-role="result-text">Ты настоящий эрудит!</p>
-
             <div class="quiz-result-actions">
                 <button type="button" class="quiz-btn quiz-btn-primary" data-action="restart">🔄 Ещё раз</button>
                 <button type="button" class="quiz-btn quiz-btn-secondary" data-action="to-topics">📚 К темам</button>
             </div>
         </div>
     </div>
-
 </div>

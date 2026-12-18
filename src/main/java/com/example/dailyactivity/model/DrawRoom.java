@@ -1,15 +1,16 @@
+
 package com.example.dailyactivity.model;
 
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 public class DrawRoom {
 
     private final String roomId;
 
-    // Порядок подключения игроков определяет очередь художников.
     private final List<String> playerSessionIds = new ArrayList<>();
 
     private String painterSessionId;
@@ -22,8 +23,12 @@ public class DrawRoom {
     private long roundEndsAtMillis = 0;
     private long roundVersion = 0;
 
-    // Слова, уже использованные в этой комнате.
     private final Set<String> usedWords = new LinkedHashSet<>();
+
+    // История чата комнаты.
+    private final List<Map<String, Object>> chatMessages = new ArrayList<>();
+
+    private static final int MAX_CHAT_MESSAGES = 50;
 
     public DrawRoom(String roomId) {
         this.roomId = roomId;
@@ -97,6 +102,36 @@ public class DrawRoom {
         return usedWords;
     }
 
+    // ---------------- CHAT ----------------
+
+    public void addChatMessage(Map<String, Object> message) {
+        if (message == null) {
+            return;
+        }
+
+        chatMessages.add(new java.util.HashMap<>(message));
+
+        while (chatMessages.size() > MAX_CHAT_MESSAGES) {
+            chatMessages.remove(0);
+        }
+    }
+
+    public List<Map<String, Object>> getChatMessages() {
+        List<Map<String, Object>> copy = new ArrayList<>();
+
+        for (Map<String, Object> message : chatMessages) {
+            copy.add(new java.util.HashMap<>(message));
+        }
+
+        return copy;
+    }
+
+    public void clearChatMessages() {
+        chatMessages.clear();
+    }
+
+    // ---------------- PLAYERS ----------------
+
     public boolean addPlayer(String sessionId) {
         if (sessionId == null || sessionId.isBlank()) {
             return false;
@@ -115,7 +150,26 @@ public class DrawRoom {
     }
 
     public boolean removePlayer(String sessionId) {
-        return playerSessionIds.remove(sessionId);
+        int removedIndex = playerSessionIds.indexOf(sessionId);
+
+        if (removedIndex < 0) {
+            return false;
+        }
+
+        boolean wasPainter = sessionId.equals(painterSessionId);
+
+        playerSessionIds.remove(removedIndex);
+
+        if (wasPainter) {
+            if (playerSessionIds.isEmpty()) {
+                painterSessionId = null;
+            } else {
+                int nextIndex = removedIndex % playerSessionIds.size();
+                painterSessionId = playerSessionIds.get(nextIndex);
+            }
+        }
+
+        return true;
     }
 
     public boolean containsPlayer(String sessionId) {
@@ -139,11 +193,6 @@ public class DrawRoom {
                 && playerSessionIds.contains(painterSessionId);
     }
 
-    /**
-     * Выбирает следующего художника по кругу.
-     * Если текущего художника уже нет в комнате,
-     * выбирает первого доступного игрока.
-     */
     public String moveToNextPainter() {
         if (playerSessionIds.isEmpty()) {
             painterSessionId = null;

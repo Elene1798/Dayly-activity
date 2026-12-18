@@ -448,6 +448,20 @@ public class AchievementCheckerService {
                     AchievementType.QUIZ_LEGEND
             );
         }
+
+        long perfectTwentyQuizzes =
+                quizAttemptRepository
+                        .countByUserAndTotalQuestionsAndPerfectTrue(
+                                user,
+                                20
+                        );
+
+        if (perfectTwentyQuizzes >= 1) {
+            achievementService.award(
+                    user,
+                    AchievementType.QUIZ_PERFECT_20
+            );
+        }
     }
 
 
