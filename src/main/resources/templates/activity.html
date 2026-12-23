@@ -8,7 +8,8 @@
     <link rel="stylesheet" th:href="@{/css/style.css(v=3)}">
 </head>
 
-<body class="page-with-header activity-page">
+<body class="page-with-header activity-page"
+      th:data-authenticated="${#authorization.expression('isAuthenticated()')}">
 
 <header class="site-header">
     <div class="site-header-brand-group">
@@ -53,7 +54,10 @@
         <div th:each="act, iter : ${activitiesList}"
              class="swipe-card"
              th:classappend="${iter.index == 0} ? 'active-card' : ''"
-             th:attr="data-index=${iter.index}">
+             th:attr="data-index=${iter.index},
+              data-activity-id=${act.id},
+              data-duration=${act.duration},
+              data-favorite=${favorite}">
 
             <div class="activity-card" style="margin: 0; box-shadow: none;">
 
@@ -128,60 +132,17 @@
                     <a class="material-button" th:if="${act.linkUrl != null and !#strings.isEmpty(act.linkUrl)}" th:href="${act.linkUrl}" target="_blank" rel="noopener noreferrer">🔗 Открыть полезный материал</a>
                 </div>
 
-                <!-- ДЕЙСТВИЯ -->
-                <div class="activity-actions">
-                    <!-- ЛАЙК -->
-                    <div th:if="${loggedIn}">
-                        <form th:action="@{'/activity/' + ${act.id} + '/toggle-like'}" method="post" class="ajax-action-form">
-                            <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
-                            <button type="submit" class="icon-button action-btn" th:classappend="${liked} ? ' active' : ''">
-                                <span th:text="${liked} ? '❤️' : '♡'">♡</span>
-                            </button>
-                        </form>
-                    </div>
-
-                    <!-- ИЗБРАННОЕ -->
-                    <div th:if="${loggedIn}">
-                        <form th:action="@{'/activity/' + ${act.id} + '/toggle-favorite'}" method="post" class="ajax-action-form">
-                            <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
-                            <button type="submit" class="icon-button action-btn" th:classappend="${favorite} ? ' active' : ''">
-                                <span th:text="${favorite} ? '⭐' : '☆'">☆</span>
-                            </button>
-                        </form>
-                    </div>
-
-                    <!-- ВЫПОЛНЕНИЕ -->
-                    <div th:if="${loggedIn and act.miniGame == null}">
-                        <form th:action="@{'/activity/' + ${act.id} + '/toggle-complete'}" method="post" class="ajax-action-form">
-                            <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
-                            <button type="submit"
-                                    class="icon-button completion-button action-btn"
-                                    th:classappend="${completed} ? ' completed' : ''"
-                                    title="Отметить выполнение">
-                                ✓
-                            </button>
-                        </form>
-                    </div>
-
-                    <!-- ГОСТЬ (только если пользователь не авторизован) -->
-                    <div th:unless="${loggedIn}">
-                        <button type="button" class="icon-button auth-btn" title="Войдите, чтобы поставить лайк">♡</button>
-                        <button type="button" class="icon-button auth-btn" title="Войдите, чтобы добавить в избранное">☆</button>
-                        <button type="button" class="icon-button completion-button auth-btn" th:if="${act.miniGame == null}" title="Войдите, чтобы отмечать выполнение">✓</button>
-                    </div>
-                </div>
 
                 <!-- СООБЩЕНИЕ ДЛЯ ГОСТЯ -->
                 <div class="auth-message" th:unless="${loggedIn}">
-                    Чтобы поставить лайк, добавить занятие в избранное или отметить выполнение,
-                    <a th:href="@{/login}">войдите</a> или <a th:href="@{/register}">зарегистрируйтесь</a>.
+                    Чтобы добавить занятие в избранное, <a th:href="@{/login}">войдите</a> или <a th:href="@{/register}">зарегистрируйтесь</a>.
                 </div>
             </div>
         </div>
     </div>
 
     <!-- Кнопка назад (видна, пока есть карточки) -->
-    <div class="activity-navigation" id="nav-back-btn" style="margin-top: 20px; text-align: center;">
+    <div class="activity-navigation" id="nav-back-btn">
         <a class="button" href="/">← Вернуться на главную</a>
     </div>
 

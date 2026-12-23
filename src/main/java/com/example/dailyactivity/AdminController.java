@@ -99,13 +99,16 @@ public class AdminController {
             @RequestParam(required = false) String videoUrl,
             @RequestParam(value = "image", required = false) MultipartFile image
     ) {
+        String normalizedInstructions = normalizeChecklistInstructions(instructions);
         Activity activity = new Activity(
                 title, description, category, duration, location,
-                instructions, benefit, interestingFact,
+                normalizedInstructions, benefit, interestingFact,
                 imageUrl, linkUrl, videoUrl
         );
 
         activityService.save(activity, image);
+
+
 
         return "redirect:/admin?activitySuccess=added";
     }
@@ -150,6 +153,7 @@ public class AdminController {
         activity.setImageUrl(imageUrl);
         activity.setLinkUrl(linkUrl);
         activity.setVideoUrl(videoUrl);
+        activity.setInstructions(normalizeChecklistInstructions(instructions));
 
         if (miniGameId != null) {
             MiniGame miniGame = miniGameService.findById(miniGameId);
@@ -159,6 +163,8 @@ public class AdminController {
         }
 
         activityService.save(activity, image);
+
+
 
         return "redirect:/admin?activitySuccess=edited";
     }
@@ -464,6 +470,21 @@ public class AdminController {
 
     private String blankToNull(String value) {
         return (value == null || value.isBlank()) ? null : value;
+    }
+
+    private String normalizeChecklistInstructions(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return null;
+        }
+
+        List<String> steps = raw.lines()
+                .map(line -> line.replaceFirst("^[\\s•\\-–—*]+", ""))
+                .map(line -> line.replaceFirst("^\\d+[.)]\\s*", ""))
+                .map(String::trim)
+                .filter(line -> !line.isEmpty())
+                .toList();
+
+        return steps.isEmpty() ? null : String.join("\n", steps);
     }
 
     // =========================================================

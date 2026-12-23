@@ -6,6 +6,7 @@ import com.example.dailyactivity.service.AchievementCheckerService;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Controller;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
 
@@ -337,6 +338,7 @@ public class LikeFavoriteController {
     // --- AJAX ДЛЯ ИЗБРАННОГО ---
     @PostMapping("/activity/{activityId}/toggle-favorite")
     @ResponseBody
+    @Transactional
     public String toggleFavoriteAjax(
             @PathVariable Long activityId,
             Authentication authentication) {
@@ -351,8 +353,14 @@ public class LikeFavoriteController {
         if (existingFav.isPresent()) {
             favoriteRepository.delete(existingFav.get());
             return "UNFAVORITED";
-        } else {
-            favoriteRepository.save(new Favorite(user, activity));
+        }
+
+        Favorite favorite = new Favorite(user, activity);
+        favorite.copyFromActivity(activity);
+        try {
+            favoriteRepository.save(favorite);
+            return "FAVORITED";
+        } catch (DataIntegrityViolationException e) {
             return "FAVORITED";
         }
     }
