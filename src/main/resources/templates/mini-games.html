@@ -55,6 +55,8 @@
 
         <th:block th:if="${#authorization.expression('isAuthenticated()')}">
 
+            <div th:replace="~{fragments/notifications :: bell}"></div>
+
             <a th:href="@{/section}" class="site-header-username">
                 👤 <span th:text="${#authentication.name}">Пользователь</span>
             </a>
@@ -473,7 +475,7 @@
 <script th:src="@{/js/games/mini-game-draw.js}"></script>
 <script th:src="@{/js/games/mini-game-spy.js}"></script>
 <script th:src="@{/js/games/mini-game-quiz.js}"></script>
-
+<script src="/js/unload-guard.js"></script>
 
 
 <div th:replace="~{fragments/achievement-notification :: notification}"></div>

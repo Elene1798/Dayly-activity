@@ -34,6 +34,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // --------------------------------------------------
 
     function getActivityId(card) {
+        if (!card) return null;
         if (card.dataset.activityId) return card.dataset.activityId;
         if (card.dataset.id) return card.dataset.id;
 
@@ -194,10 +195,10 @@ document.addEventListener('DOMContentLoaded', () => {
         const time = params.get('challengerTime');
         const activityId = params.get('challengeActivity');
 
-        if (!name || !time) return null;
+        if (!name && !activityId) return null;
         return {
-            name: name.trim(),
-            time: parseInt(time, 10) || 0,
+            name: (name || 'Друг').trim(),
+            time: time ? (parseInt(time, 10) || 0) : 0,
             activityId: activityId || null
         };
     }
@@ -255,7 +256,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     // --------------------------------------------------
-    // 2. СТИЛИ ПАНЕЛИ И МОДАЛКИ
+    // 2. СТИЛИ ПАНЕЛИ, МЕНЮ ВЫЗОВА И МОДАЛКИ
     // --------------------------------------------------
 
     function injectStyles() {
@@ -393,6 +394,100 @@ document.addEventListener('DOMContentLoaded', () => {
     background: #fff6df;
     border-color: #e8c879 !important;
     box-shadow: 0 4px 12px rgba(232, 200, 121, .35);
+}
+
+/* --- Меню друзей и ссылки --- */
+.challenge-menu-box {
+    margin-top: 10px;
+    padding: 14px;
+    border-radius: 16px;
+    background: #ffffff;
+    border: 1px solid #e3daf8;
+    box-shadow: 0 10px 26px rgba(72, 54, 138, 0.12);
+    text-align: left;
+}
+
+.challenge-menu-box[hidden] {
+    display: none !important;
+}
+
+.share-menu-title {
+    font-size: 12px;
+    font-weight: 700;
+    color: #6d6291;
+    text-transform: uppercase;
+    letter-spacing: .4px;
+    margin: 0 0 8px;
+}
+
+.share-friends-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.share-friend-btn {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    padding: 10px 12px !important;
+    font-size: 14px !important;
+    background: #f7f4ff;
+    color: #2f2a45;
+    border: 1px solid #e4dcf8 !important;
+}
+
+.share-friend-btn:hover {
+    background: #ede6ff;
+}
+
+.share-friend-btn small {
+    font-size: 12px;
+    font-weight: 700;
+    color: #6750dc;
+}
+
+.share-empty {
+    margin: 0;
+    padding: 8px 10px;
+    border-radius: 10px;
+    background: #faf9ff;
+    color: #6d6482;
+    font-size: 13px;
+}
+
+.share-menu-divider {
+    height: 1px;
+    background: #ece6f7;
+    margin: 12px 0;
+}
+
+.share-copy-link-btn,
+.share-copy-btn {
+    width: 100%;
+    padding: 10px 12px !important;
+    font-size: 14px !important;
+    background: #f2f5ff;
+    color: #4838a8;
+    border: 1px solid #d7dcf8 !important;
+    text-align: center;
+}
+
+.share-copy-link-btn:hover,
+.share-copy-btn:hover {
+    background: #e6ecff;
+}
+
+.share-feedback {
+    margin-top: 8px;
+    padding: 8px 10px;
+    border-radius: 10px;
+    background: #eefaf3;
+    color: #1f7a4c;
+    font-size: 13px;
+    font-weight: 600;
+    text-align: center;
 }
 
 /* =====================================================
@@ -990,6 +1085,60 @@ document.addEventListener('DOMContentLoaded', () => {
     background: transparent;
 }
 
+/* Фиксированный рамный размер для .activity-image без обрезки и наложений */
+.activity-card .activity-image {
+    position: relative;
+    z-index: 1;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    height: 280px !important;
+    min-height: 280px !important;
+    max-height: 280px !important;
+    margin: 12px 0 16px !important;
+    padding: 8px !important;
+    border-radius: 18px;
+    background: rgba(255, 255, 255, 0.55);
+    overflow: hidden !important;
+}
+
+.activity-card .activity-image img {
+    display: block !important;
+    width: auto !important;
+    height: auto !important;
+    max-width: 100% !important;
+    max-height: 100% !important;
+    margin: 0 auto !important;
+    object-fit: contain !important;
+    object-position: center !important;
+    border-radius: 12px;
+}
+
+/* Плашка «12 минут · Дома» всегда поверх и в нормальном потоке */
+.activity-card .activity-info {
+    position: relative;
+    z-index: 2;
+    clear: both;
+}
+
+.activity-card:not(.session-active-mode):not(.session-result-mode) {
+    overflow: visible;
+    height: auto;
+    max-height: none;
+}
+
+.activity-card:not(.session-active-mode):not(.session-result-mode) .activity-instructions,
+.activity-card:not(.session-active-mode):not(.session-result-mode) .instructions,
+.activity-card:not(.session-active-mode):not(.session-result-mode) [data-instructions] {
+    display: block !important;
+    visibility: visible !important;
+    opacity: 1 !important;
+    position: relative;
+    z-index: 2;
+}
+
 /* =====================================================
    МОБИЛЬНАЯ АДАПТАЦИЯ
    ===================================================== */
@@ -1045,6 +1194,8 @@ document.addEventListener('DOMContentLoaded', () => {
         font-size: 19px !important;
         padding: 10px 20px !important;
     }
+    
+  
 }
 `;
         document.head.appendChild(style);
@@ -1172,11 +1323,83 @@ document.addEventListener('DOMContentLoaded', () => {
     // 4. СОЗДАНИЕ ИНТЕРФЕЙСА ЗАНЯТИЯ
     // --------------------------------------------------
 
+    function getFriendsData() {
+        const el = document.getElementById('friends-data');
+        if (!el) return [];
+        try {
+            const parsed = JSON.parse(el.textContent || '[]');
+            return Array.isArray(parsed) ? parsed : [];
+        } catch (_) {
+            return [];
+        }
+    }
+
+    function getFriendLabel(friend) {
+        return friend?.name || friend?.displayName || friend?.username || 'Друг';
+    }
+
+    function buildFriendsAndLinkContent(activityId, activityTitle, includeFeedback = true) {
+        const friends = isAuthenticated() ? getFriendsData() : [];
+
+        const friendsBlock = friends.length > 0
+            ? `<div class="share-menu-title">Выбрать друга</div>
+               <div class="share-friends-list">
+                   ${friends.map(friend => `
+                       <button type="button"
+                               class="share-friend-btn"
+                               data-friend-id="${escapeHtml(friend.id)}"
+                               data-activity-id="${escapeHtml(activityId)}"
+                               data-activity-title="${escapeHtml(activityTitle)}">
+                           <span>${escapeHtml(getFriendLabel(friend))}</span>
+                           <small>Вызов</small>
+                       </button>
+                   `).join('')}
+               </div>`
+            : `<div class="share-menu-title">Выбрать друга</div>
+               <p class="share-empty">
+                   ${isAuthenticated()
+                ? 'Список друзей пока пуст — добавь по ссылке в кабинете.'
+                : 'Войдите, чтобы бросать вызовы друзьям.'}
+               </p>`;
+
+        const linkBlock = `
+            <div class="share-menu-divider"></div>
+            <div class="share-menu-title">Или отправь ссылку</div>
+            <button type="button"
+                    class="share-copy-link-btn"
+                    data-activity-id="${escapeHtml(activityId)}">
+                🔗 Скопировать ссылку
+            </button>
+            ${includeFeedback ? '<div class="share-feedback" hidden></div>' : ''}
+        `;
+
+        return friendsBlock + linkBlock;
+    }
+
+    function bindFriendAndLinkEvents(root, card) {
+        root.querySelectorAll('.share-friend-btn').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                sendChallengeToFriend(btn, card);
+            });
+        });
+
+        root.querySelectorAll('.share-copy-link-btn, .share-copy-btn').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                copyActivityShareLink(btn, card);
+            });
+        });
+    }
+
     function createSessionInterface(card) {
         if (card.querySelector('.activity-session-panel')) return;
 
         const activityCard = card.querySelector('.activity-card');
         if (!activityCard) return;
+
+        const activityId = getActivityId(card) || '';
+        const activityTitle = activityCard.querySelector('h2')?.textContent?.trim() || 'Активность';
 
         const panel = document.createElement('div');
         panel.className = 'activity-session-panel';
@@ -1191,6 +1414,19 @@ document.addEventListener('DOMContentLoaded', () => {
                         aria-label="Добавить в избранное">
                     ☆
                 </button>
+                <div class="share-wrapper"
+                     data-activity-id="${escapeHtml(activityId)}"
+                     data-activity-title="${escapeHtml(activityTitle)}">
+                    <button type="button"
+                            class="share-arrow-btn"
+                            title="Поделиться"
+                            aria-label="Поделиться">
+                        ↗
+                    </button>
+                    <div class="share-popover" hidden>
+                        ${buildFriendsAndLinkContent(activityId, activityTitle, true)}
+                    </div>
+                </div>
             </div>
 
             <div class="session-active-view" hidden>
@@ -1242,6 +1478,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
                 <div class="session-result-actions">
                     <button type="button" class="session-share-result-btn">📣 Вызов другу</button>
+                    <div class="challenge-menu-box result-challenge-menu" hidden>
+                        ${buildFriendsAndLinkContent(activityId, activityTitle, true)}
+                    </div>
                     <button type="button" class="session-challenge-board-btn">🏆 Общий вызов — сравнить результаты</button>
                     <button type="button" class="session-reset-btn">↺ Сбросить результат</button>
                 </div>
@@ -1257,11 +1496,22 @@ document.addEventListener('DOMContentLoaded', () => {
         panel.querySelector('.session-finish-btn')
             .addEventListener('click', () => finishActivity(card));
         panel.querySelector('.session-share-result-btn')
-            .addEventListener('click', () => shareActivity(card));
+            .addEventListener('click', (e) => {
+                e.stopPropagation();
+                toggleResultChallengeMenu(card);
+            });
         panel.querySelector('.session-challenge-board-btn')
             .addEventListener('click', () => openChallengeModal(card));
         panel.querySelector('.session-reset-btn')
             .addEventListener('click', () => resetSession(card));
+
+        panel.querySelector('.share-arrow-btn')
+            ?.addEventListener('click', (e) => {
+                e.stopPropagation();
+                toggleShareMenu(e.currentTarget);
+            });
+
+        bindFriendAndLinkEvents(panel, card);
 
         panel.querySelectorAll('.session-back-btn').forEach(btn => {
             btn.addEventListener('click', () => {
@@ -1284,13 +1534,13 @@ document.addEventListener('DOMContentLoaded', () => {
                 return;
             }
 
-            const activityId = getActivityId(card);
-            if (!activityId) return;
+            const favActivityId = getActivityId(card);
+            if (!favActivityId) return;
 
             const csrf = getCsrf();
             favoriteBtn.disabled = true;
 
-            fetch(`/activity/${activityId}/toggle-favorite`, {
+            fetch(`/activity/${favActivityId}/toggle-favorite`, {
                 method: 'POST',
                 headers: {
                     'X-Requested-With': 'XMLHttpRequest',
@@ -1467,6 +1717,9 @@ document.addEventListener('DOMContentLoaded', () => {
         updateChecklistForCard(card);
         updateTimer(card);
 
+        const resultMenu = panel.querySelector('.result-challenge-menu');
+        if (resultMenu) resultMenu.hidden = true;
+
         card.dataset.sessionState = states.WAITING;
         card.classList.remove('session-active-mode', 'session-result-mode');
 
@@ -1618,41 +1871,28 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function getShareUrl(card) {
         const id = getActivityId(card);
-        if (!id) return null;
-
         const url = new URL(window.location.href);
-        url.searchParams.set('challengeActivity', id);
-        url.searchParams.set('challenger', getCurrentUsername());
+        if (id) {
+            url.searchParams.set('challengeActivity', id);
+            url.searchParams.set('challenger', getCurrentUsername());
 
-        if (lastSpentSeconds > 0) {
-            url.searchParams.set('challengerTime', String(lastSpentSeconds));
+            if (lastSpentSeconds > 0) {
+                url.searchParams.set('challengerTime', String(lastSpentSeconds));
+            }
+
+            url.hash = `activity-${id}`;
         }
-
-        url.hash = `activity-${id}`;
         return url.toString();
     }
 
+    function toggleResultChallengeMenu(card) {
+        const menu = card.querySelector('.result-challenge-menu');
+        if (!menu) return;
+        menu.hidden = !menu.hidden;
+    }
+
     async function shareActivity(card) {
-        const url = getShareUrl(card);
-        if (!url) {
-            alert('Не удалось определить ссылку на занятие.');
-            return;
-        }
-
-        const btn = card.querySelector('.session-share-result-btn');
-        const copied = await copyText(url);
-
-        if (btn) {
-            const prevText = btn.textContent;
-            btn.textContent = copied ? '✓ Ссылка скопирована!' : 'Не удалось скопировать';
-            btn.disabled = true;
-            setTimeout(() => {
-                btn.textContent = prevText;
-                btn.disabled = false;
-            }, 2000);
-        } else {
-            alert(copied ? 'Ссылка на занятие скопирована!' : 'Не удалось скопировать ссылку.');
-        }
+        toggleResultChallengeMenu(card);
     }
 
     // --------------------------------------------------
@@ -1752,13 +1992,132 @@ document.addEventListener('DOMContentLoaded', () => {
             card.classList.add('swiped-left');
             setTimeout(() => {
                 card.classList.remove('swiped-left');
+                currentIndex--;
+                if (emptyState) emptyState.style.display = 'none';
+                if (navBackBtn) navBackBtn.style.display = 'block';
+                container.style.display = 'block';
                 applyStackStyles();
             }, 300);
         } else {
             card.style.transform = '';
             applyStackStyles();
         }
-        currentX = 0;
+    }
+
+    function toggleShareMenu(btn) {
+        const wrapper = btn.closest('.share-wrapper');
+        const popover = wrapper?.querySelector('.share-popover');
+        if (!popover) return;
+
+        document.querySelectorAll('.share-popover').forEach((el) => {
+            if (el !== popover) el.hidden = true;
+        });
+
+        popover.hidden = !popover.hidden;
+    }
+
+    document.addEventListener('click', (e) => {
+        if (!e.target.closest('.share-wrapper')) {
+            document.querySelectorAll('.share-popover').forEach((el) => {
+                el.hidden = true;
+            });
+        }
+    });
+
+    async function copyActivityShareLink(btn, explicitCard = null) {
+        const card = explicitCard || btn.closest('.swipe-card');
+        const wrapper = btn.closest('.share-wrapper');
+        const box = btn.closest('.challenge-menu-box');
+        const activityId = btn.dataset.activityId
+            || wrapper?.dataset.activityId
+            || (card ? getActivityId(card) : '');
+
+        const url = getShareUrl(card) || (activityId
+            ? `${window.location.origin}/#activity-${activityId}`
+            : window.location.href);
+
+        const ok = await copyText(url);
+        if (wrapper) {
+            showShareFeedback(wrapper, ok ? 'Ссылка скопирована!' : 'Не удалось скопировать');
+        } else if (box) {
+            showBoxFeedback(box, ok ? 'Ссылка скопирована!' : 'Не удалось скопировать');
+        }
+    }
+
+    async function sendChallengeToFriend(btn, explicitCard = null) {
+        const card = explicitCard || btn.closest('.swipe-card');
+        const wrapper = btn.closest('.share-wrapper');
+        const box = btn.closest('.challenge-menu-box');
+        const friendId = btn.dataset.friendId;
+
+        const activityId =
+            btn.dataset.activityId ||
+            wrapper?.dataset.activityId ||
+            card?.dataset.activityId ||
+            (card ? getActivityId(card) : '');
+
+        const activityTitle =
+            btn.dataset.activityTitle ||
+            wrapper?.dataset.activityTitle ||
+            card?.querySelector('h2')?.textContent?.trim() ||
+            'Активность';
+
+        const notify = (msg) => {
+            if (wrapper) showShareFeedback(wrapper, msg);
+            else if (box) showBoxFeedback(box, msg);
+        };
+
+        if (!friendId || !activityId) {
+            notify('Не удалось определить занятие.');
+            return;
+        }
+
+        const csrfToken = getCsrf();
+        const csrfHeader = document.querySelector('meta[name="_csrf_header"]')?.content || 'X-CSRF-TOKEN';
+
+        const params = new URLSearchParams({
+            friendId: String(friendId),
+            activityId: String(activityId),
+            activityTitle: String(activityTitle)
+        });
+
+        btn.disabled = true;
+        try {
+            const res = await fetch('/friends/challenges/send', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/x-www-form-urlencoded',
+                    ...(csrfToken ? { [csrfHeader]: csrfToken } : {})
+                },
+                body: params.toString()
+            });
+
+            notify(res.ok ? 'Вызов отправлен другу!' : 'Не удалось отправить вызов.');
+        } catch (_) {
+            notify('Ошибка сети при отправке вызова.');
+        } finally {
+            btn.disabled = false;
+        }
+    }
+
+    function showShareFeedback(wrapper, text) {
+        const box = wrapper?.querySelector('.share-feedback');
+        if (!box) return;
+        box.textContent = text;
+        box.hidden = false;
+        setTimeout(() => { box.hidden = true; }, 2000);
+    }
+
+    function showBoxFeedback(menuBox, text) {
+        let feedback = menuBox.querySelector('.share-feedback');
+        if (!feedback) {
+            feedback = document.createElement('div');
+            feedback.className = 'share-feedback';
+            menuBox.appendChild(feedback);
+        }
+        feedback.textContent = text;
+        feedback.hidden = false;
+        setTimeout(() => { feedback.hidden = true; }, 2000);
     }
 
     // --------------------------------------------------
@@ -1805,4 +2164,8 @@ document.addEventListener('DOMContentLoaded', () => {
     if (document.activeElement && document.activeElement !== document.body) {
         document.activeElement.blur();
     }
+
+    window.toggleShareMenu = toggleShareMenu;
+    window.copyActivityShareLink = copyActivityShareLink;
+    window.sendChallengeToFriend = sendChallengeToFriend;
 });

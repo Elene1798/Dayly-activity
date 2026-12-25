@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<body>
+
+<th:block th:fragment="bell">
+    <div class="notifications-wrapper"
+         th:if="${#authorization.expression('isAuthenticated()')}">
+        <button type="button"
+                class="notification-bell-btn"
+                id="notificationsToggle"
+                aria-expanded="false"
+                aria-controls="notificationsPopover"
+                title="Уведомления"
+                aria-label="Уведомления">
+            🔔
+            <span class="notification-badge"
+                  th:if="${unreadNotificationsCount != null and unreadNotificationsCount > 0}"
+                  th:text="${unreadNotificationsCount}">0</span>
+        </button>
+
+        <div class="notifications-popover"
+             id="notificationsPopover"
+             hidden>
+
+            <div class="notifications-popover-header">
+                <strong>Уведомления</strong>
+                <button type="button"
+                        class="notifications-mark-read-btn"
+                        id="markAllReadBtn"
+                        th:if="${unreadNotificationsCount != null and unreadNotificationsCount > 0}">
+                    Прочитано
+                </button>
+            </div>
+
+            <!-- Вызовы от друзей -->
+            <div class="notifications-section">
+                <div class="notifications-section-title">Вызовы от друзей</div>
+
+                <div class="notification-item"
+                     th:if="${challengeInvites != null}"
+                     th:each="invite : ${challengeInvites}">
+                    <div class="notification-item-text">
+                        <strong th:text="${invite.fromName}">Аня</strong>
+                        <span>зовёт в «<span th:text="${invite.activityTitle}">Занятие</span>»</span>
+                    </div>
+                    <div class="notification-actions">
+                        <a class="accept-challenge-btn"
+                           th:href="@{/friends/challenges/{id}/open(id=${invite.id},activityId=${invite.activityId},challenger=${invite.fromName})}">
+                            Принять
+                        </a>
+                        <form th:action="@{/friends/challenges/{id}/decline(id=${invite.id})}"
+                              method="post">
+                            <input type="hidden"
+                                   th:if="${_csrf != null}"
+                                   th:name="${_csrf.parameterName}"
+                                   th:value="${_csrf.token}">
+                            <button type="submit" class="mini-decline-btn">Отклонить</button>
+                        </form>
+                    </div>
+                </div>
+
+                <p class="notifications-empty"
+                   th:if="${challengeInvites == null or #lists.isEmpty(challengeInvites)}">
+                    Новых вызовов пока нет
+                </p>
+            </div>
+
+            <!-- Заявки в друзья -->
+            <div class="notifications-section">
+                <div class="notifications-section-title">Заявки в друзья</div>
+
+                <div class="notification-item"
+                     th:if="${friendRequests != null}"
+                     th:each="req : ${friendRequests}">
+                    <span class="notification-item-text"
+                          th:text="${req.fromName}">Макс</span>
+
+                    <div class="notification-actions">
+                        <form th:action="@{/friends/requests/{id}/accept(id=${req.id})}"
+                              method="post">
+                            <input type="hidden"
+                                   th:name="${_csrf.parameterName}"
+                                   th:value="${_csrf.token}">
+                            <button type="submit" class="mini-accept-btn">Принять</button>
+                        </form>
+
+                        <form th:action="@{/friends/requests/{id}/decline(id=${req.id})}"
+                              method="post">
+                            <input type="hidden"
+                                   th:if="${_csrf != null}"
+                                   th:name="${_csrf.parameterName}"
+                                   th:value="${_csrf.token}">
+                            <button type="submit" class="mini-decline-btn">Отклонить</button>
+                        </form>
+                    </div>
+                </div>
+
+                <p class="notifications-empty"
+                   th:if="${friendRequests == null or #lists.isEmpty(friendRequests)}">
+                    Новых заявок пока нет
+                </p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        (function () {
+            const bellBtn = document.getElementById('notificationsToggle');
+            const popover = document.getElementById('notificationsPopover');
+            if (!bellBtn || !popover || bellBtn.dataset.bound === 'true') return;
+            bellBtn.dataset.bound = 'true';
+
+            function positionPopover() {
+                const rect = bellBtn.getBoundingClientRect();
+                const popoverWidth = Math.min(360, window.innerWidth - 24);
+                const left = Math.max(12, Math.min(rect.right - popoverWidth, window.innerWidth - popoverWidth - 12));
+
+                popover.style.position = 'fixed';
+                popover.style.top = `${Math.round(rect.bottom + 8)}px`;
+                popover.style.left = `${Math.round(left)}px`;
+                popover.style.right = 'auto';
+                popover.style.width = `${Math.round(popoverWidth)}px`;
+                popover.style.zIndex = '2147483647';
+                popover.style.background = '#ffffff';
+                popover.style.opacity = '1';
+            }
+
+            function openPopover() {
+                if (popover.parentElement !== document.body) {
+                    popover.dataset.originParent = 'header';
+                    document.body.appendChild(popover);
+                }
+                positionPopover();
+                popover.hidden = false;
+                bellBtn.setAttribute('aria-expanded', 'true');
+            }
+
+            function closePopover() {
+                popover.hidden = true;
+                bellBtn.setAttribute('aria-expanded', 'false');
+            }
+
+            bellBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                if (popover.hidden) {
+                    openPopover();
+                } else {
+                    closePopover();
+                }
+            });
+
+            document.addEventListener('click', (e) => {
+                if (!popover.hidden && !e.target.closest('.notifications-wrapper') && !e.target.closest('#notificationsPopover')) {
+                    closePopover();
+                }
+            });
+
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape' && !popover.hidden) {
+                    closePopover();
+                }
+            });
+
+            window.addEventListener('resize', () => {
+                if (!popover.hidden) positionPopover();
+            });
+            window.addEventListener('scroll', () => {
+                if (!popover.hidden) positionPopover();
+            }, { passive: true });
+        })();
+    </script>
+</th:block>
+
+</body>
+</html>

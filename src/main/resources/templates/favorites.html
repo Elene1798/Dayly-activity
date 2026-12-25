@@ -49,6 +49,9 @@
 
     <nav class="site-header-actions">
         <th:block th:if="${#authorization.expression('isAuthenticated()')}">
+
+            <div th:replace="~{fragments/notifications :: bell}"></div>
+
             <a th:href="@{/section}" class="site-header-username">
                 👤 <span th:text="${#authentication.name}">Пользователь</span>
             </a>

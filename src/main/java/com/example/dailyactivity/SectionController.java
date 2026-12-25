@@ -6,6 +6,7 @@ import com.example.dailyactivity.repository.PersonalActivityRepository;
 import com.example.dailyactivity.repository.UserRepository;
 import com.example.dailyactivity.service.AchievementService;
 import com.example.dailyactivity.service.ChallengeService;
+import com.example.dailyactivity.service.FriendService;
 import com.example.dailyactivity.service.MiniGameService;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.core.Authentication;
@@ -31,6 +32,7 @@ public class SectionController {
     private final PersonalActivityRepository personalActivityRepository;
     private final AchievementService achievementService;
     private final MiniGameService miniGameService;
+    private final FriendService friendService;
 
     public SectionController(
             UserRepository userRepository,
@@ -38,7 +40,8 @@ public class SectionController {
             ActivityCompletionRepository activityCompletionRepository,
             PersonalActivityRepository personalActivityRepository,
             AchievementService achievementService,
-            MiniGameService miniGameService) {
+            MiniGameService miniGameService,
+            FriendService friendService) {
 
         this.userRepository = userRepository;
         this.challengeService = challengeService;
@@ -46,6 +49,7 @@ public class SectionController {
         this.personalActivityRepository = personalActivityRepository;
         this.achievementService = achievementService;
         this.miniGameService = miniGameService;
+        this.friendService = friendService;
     }
 
     @GetMapping("/section")
@@ -87,6 +91,38 @@ public class SectionController {
         );
         model.addAttribute("challenge", challenge);
         model.addAttribute("completedCount", completedCount);
+
+        String inviteCode = friendService.getOrCreateInviteCode(user.getUsername());
+        String friendInviteUrl = "/invite/" + inviteCode;
+
+        List<FriendView> friends = friendService.getFriends(user.getUsername()).stream()
+                .map(f -> new FriendView(
+                        f.getId(),
+                        (f.getDisplayName() != null && !f.getDisplayName().isBlank())
+                                ? f.getDisplayName()
+                                : f.getUsername(),
+                        "В друзьях"
+                ))
+                .toList();
+
+        List<FriendRequestView> friendRequests = friendService.getIncomingRequests(user.getUsername()).stream()
+                .map(req -> {
+                    User requester = req.getRequester();
+                    String fromName = (requester.getDisplayName() != null && !requester.getDisplayName().isBlank())
+                            ? requester.getDisplayName()
+                            : requester.getUsername();
+                    return new FriendRequestView(req.getId(), fromName);
+                })
+                .toList();
+
+        List<ChallengeInviteView> challengeInvites = friendService.getUnreadChallengeInvites(user.getUsername());
+
+        model.addAttribute("friendInviteUrl", friendInviteUrl);
+        model.addAttribute("friends", friends);
+        model.addAttribute("friendsCount", friends.size());
+        model.addAttribute("friendRequests", friendRequests);
+        model.addAttribute("challengeInvites", challengeInvites);
+        model.addAttribute("unreadNotificationsCount", friendRequests.size() + challengeInvites.size());
 
         return "section";
     }

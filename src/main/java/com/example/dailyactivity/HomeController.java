@@ -1,15 +1,13 @@
 package com.example.dailyactivity;
 
 import com.example.dailyactivity.model.ActivityCompletion;
+import com.example.dailyactivity.model.FriendView;
 import com.example.dailyactivity.model.User;
 import com.example.dailyactivity.repository.*;
-import com.example.dailyactivity.service.AchievementCheckerService;
-import com.example.dailyactivity.service.AchievementService;
-import com.example.dailyactivity.service.RecommendationService;
+import com.example.dailyactivity.service.*;
 import org.springframework.security.core.Authentication;
 
 import com.example.dailyactivity.model.Activity;
-import com.example.dailyactivity.service.ActivityService;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
@@ -19,6 +17,7 @@ import jakarta.servlet.http.HttpSession;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.*;
+import java.security.Principal;
 
 @Controller
 public class HomeController {
@@ -33,6 +32,7 @@ public class HomeController {
     private final ActivityRepository activityRepository;
     private final AchievementService achievementService;
     private final AchievementCheckerService achievementCheckerService;
+    private final FriendService friendService;
 
 
     public HomeController(
@@ -45,7 +45,8 @@ public class HomeController {
             ActivityCompletionRepository activityCompletionRepository,
             ActivityRepository activityRepository,
             AchievementService achievementService,
-            AchievementCheckerService achievementCheckerService) {
+            AchievementCheckerService achievementCheckerService,
+            FriendService friendService) {
 
         this.activityService = activityService;
         this.recommendationService = recommendationService;
@@ -57,6 +58,7 @@ public class HomeController {
         this.activityRepository = activityRepository;
         this.achievementService = achievementService;
         this.achievementCheckerService = achievementCheckerService;
+        this.friendService = friendService;
     }
 
     @GetMapping("/")
@@ -270,6 +272,25 @@ public class HomeController {
 
         model.addAttribute("activitiesList", activitiesList);
 
+        User currentUser = null;
+        if (loggedIn) {
+            currentUser = userRepository.findByUsername(authentication.getName()).orElse(null);
+        }
+
+        List<FriendView> friends = List.of();
+        if (loggedIn && currentUser != null) {
+            friends = friendService.getFriends(currentUser.getUsername()).stream()
+                    .map(f -> new FriendView(
+                            f.getId(),
+                            (f.getDisplayName() != null && !f.getDisplayName().isBlank())
+                                    ? f.getDisplayName()
+                                    : f.getUsername(),
+                            "В друзьях"
+                    ))
+                    .toList();
+        }
+        model.addAttribute("friends", friends);
+
         return "activity";
     }
 
@@ -281,7 +302,8 @@ public class HomeController {
             @RequestParam(required = false) Long activityId,
             Model model,
             HttpSession session,
-            Authentication authentication) {
+            Authentication authentication,
+            Principal principal) {
 
         // 1. Определяем пользователя
         boolean loggedIn = authentication != null
@@ -327,6 +349,20 @@ public class HomeController {
         } else {
             activity = null;
         }
+
+        List<FriendView> friends = List.of();
+        if (loggedIn && currentUser != null) {
+            friends = friendService.getFriends(currentUser.getUsername()).stream()
+                    .map(f -> new FriendView(
+                            f.getId(),
+                            (f.getDisplayName() != null && !f.getDisplayName().isBlank())
+                                    ? f.getDisplayName()
+                                    : f.getUsername(),
+                            "В друзьях"
+                    ))
+                    .toList();
+        }
+        model.addAttribute("friends", friends);
 
         // 5. Передаем данные в модель
         model.addAttribute("activity", activity);

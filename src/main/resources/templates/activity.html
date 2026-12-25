@@ -4,8 +4,11 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="_csrf" th:if="${_csrf != null}" th:content="${_csrf.token}">
+    <meta name="_csrf_header" th:if="${_csrf != null}" th:content="${_csrf.headerName}">
     <title>Твоё занятие</title>
-    <link rel="stylesheet" th:href="@{/css/style.css(v=3)}">
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+
 </head>
 
 <body class="page-with-header activity-page"
@@ -26,8 +29,14 @@
         </a>
     </div>
 
+
+
     <nav class="site-header-actions">
+
         <th:block th:if="${#authorization.expression('isAuthenticated()')}">
+
+            <div th:replace="~{fragments/notifications :: bell}"></div>
+
             <a th:href="@{/section}" class="site-header-username">
                 👤 <span th:text="${#authentication.name}">Пользователь</span>
             </a>
@@ -79,6 +88,7 @@
 
                 <!-- НАЗВАНИЕ -->
                 <h2 th:text="${act.title}">Название занятия</h2>
+
 
                 <!-- ОПИСАНИЕ -->
                 <p class="activity-description" th:if="${act.miniGame == null}" th:text="${act.description}">Описание занятия</p>
@@ -160,6 +170,10 @@
 <script th:src="@{/js/games/mini-game-inline.js}"></script>
 <script th:src="@{/js/games/mini-game-memory.js}"></script>
 <script th:src="@{/js/swipe-cards.js}"></script>
+<script src="/js/unload-guard.js"></script>
+<script id="friends-data" type="application/json" th:inline="javascript">
+    [[${loggedIn and friends != null ? friends : T(java.util.List).of()}]]
+</script>
 
 <div th:replace="~{fragments/achievement-notification :: notification}"></div>
 </body>

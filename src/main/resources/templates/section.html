@@ -8,7 +8,7 @@
 
     <title>Личный кабинет — Daily Activity</title>
 
-    <link rel="stylesheet" th:href="@{/css/style.css(v=3)}">
+    <link rel="stylesheet" th:href="@{/css/style.css}">
 </head>
 
 <body class="section-page">
@@ -35,12 +35,12 @@
            title="Адвент-активность"
            aria-label="Адвент-активность">
 
-    <span class="advent-header-link__day"
-          th:text="${dayNumber}">3</span>
+            <span class="advent-header-link__day"
+                  th:text="${dayNumber}">3</span>
 
             <span class="advent-header-link__divider"
                   th:if="${monthLabel != null and !monthLabel.isEmpty()}">
-    </span>
+            </span>
 
             <span class="advent-header-link__month"
                   th:if="${monthLabel != null and !monthLabel.isEmpty()}"
@@ -50,6 +50,114 @@
     </div>
 
     <div class="section-header-user">
+
+        <!-- КОЛОКОЛЬЧИК УВЕДОМЛЕНИЙ -->
+        <div class="notifications-wrapper">
+            <button type="button"
+                    class="notification-bell-btn"
+                    id="notificationsToggle"
+                    aria-expanded="false"
+                    aria-controls="notificationsPopover"
+                    title="Уведомления"
+                    aria-label="Уведомления">
+                🔔
+                <span class="notification-badge"
+                      th:if="${unreadNotificationsCount != null and unreadNotificationsCount > 0}"
+                      th:text="${unreadNotificationsCount}">0</span>
+            </button>
+
+            <div class="notifications-popover"
+                 id="notificationsPopover"
+                 hidden>
+
+                <div class="notifications-popover-header">
+                    <strong>Уведомления</strong>
+                    <button type="button"
+                            class="notifications-mark-read-btn"
+                            id="markAllReadBtn"
+                            th:if="${unreadNotificationsCount != null and unreadNotificationsCount > 0}">
+                        Прочитано
+                    </button>
+                </div>
+
+                <!-- Вызовы от друзей -->
+                <div class="notifications-section">
+                    <div class="notifications-section-title">Вызовы от друзей</div>
+
+                    <div class="notification-item"
+                         th:if="${challengeInvites != null}"
+                         th:each="invite : ${challengeInvites}">
+                        <div class="notification-item-text">
+                            <strong th:text="${invite.fromName}">Аня</strong>
+                            <span>зовёт в «<span th:text="${invite.activityTitle}">Занятие</span>»</span>
+                        </div>
+                        <div class="notification-actions">
+                            <a class="accept-challenge-btn"
+                               th:href="@{/friends/challenges/{id}/open(id=${invite.id},activityId=${invite.activityId},challenger=${invite.fromName})}">
+                                Принять
+                            </a>
+                            <form th:action="@{/friends/challenges/{id}/decline(id=${invite.id})}"
+                                  method="post">
+                                <input type="hidden"
+                                       th:if="${_csrf != null}"
+                                       th:name="${_csrf.parameterName}"
+                                       th:value="${_csrf.token}">
+                                <button type="submit" class="mini-decline-btn">Отклонить</button>
+                            </form>
+                        </div>
+                    </div>
+
+                    <p class="notifications-empty"
+                       th:if="${challengeInvites == null or #lists.isEmpty(challengeInvites)}">
+                        Новых вызовов пока нет
+                    </p>
+                </div>
+
+                <!-- Заявки в друзья -->
+                <div class="notifications-section">
+                    <div class="notifications-section-title">Заявки в друзья</div>
+
+                    <div class="notification-item"
+                         th:if="${friendRequests != null}"
+                         th:each="req : ${friendRequests}">
+                        <span class="notification-item-text"
+                              th:text="${req.fromName}">Макс</span>
+
+                        <div class="notification-actions">
+                            <form th:action="@{/friends/requests/{id}/accept(id=${req.id})}"
+                                  method="post">
+                                <input type="hidden"
+                                       th:name="${_csrf.parameterName}"
+                                       th:value="${_csrf.token}">
+                                <button type="submit"
+                                        class="mini-accept-btn">
+                                    Принять
+                                </button>
+                            </form>
+
+                            <form th:action="@{/friends/requests/{id}/decline(id=${req.id})}"
+                                  method="post">
+                                <input type="hidden"
+                                       th:name="${_csrf.parameterName}"
+                                       th:value="${_csrf.token}">
+                                <button type="submit"
+                                        class="mini-decline-btn"
+                                        title="Отклонить"
+                                        aria-label="Отклонить">
+                                    ✕
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+
+                    <p class="notifications-empty"
+                       th:if="${friendRequests == null or #lists.isEmpty(friendRequests)}">
+                        Новых заявок пока нет
+                    </p>
+                </div>
+
+            </div>
+        </div>
 
         <span class="section-header-username">
             👤
@@ -138,9 +246,18 @@
                 <a th:href="@{/achievements}" class="achievements-section-button">
                     <span class="achievements-section-button-title">🏆 Мои достижения</span>
                     <span class="achievements-section-button-progress">
-            Получено <strong th:text="${earnedAchievementsCount}">0</strong> из <strong th:text="${totalAchievementsCount}">32</strong>
-        </span>
+                        Получено <strong th:text="${earnedAchievementsCount}">0</strong> из <strong th:text="${totalAchievementsCount}">32</strong>
+                    </span>
                 </a>
+
+                <button type="button"
+                        class="friends-section-button"
+                        id="openFriendsModalBtn"
+                        onclick="openFriendsModal()">
+                    <span>👥 Друзья</span>
+                    <span class="friends-count-pill"
+                          th:text="${friendsCount != null ? friendsCount : 0}">0</span>
+                </button>
 
                 <a th:href="@{/favorites}" class="favorites-section-button">
                     ⭐ Избранное
@@ -275,16 +392,16 @@
                     </span>
 
                     <span class="challenge-meta-item">
-    📍
-    <span th:switch="${challenge.activity.location}">
-        <span th:case="'home'">Дома</span>
-        <span th:case="'outside'">На улице</span>
-        <span th:case="'friends'">С друзьями</span>
-        <span th:case="'anywhere'">Где угодно</span>
-        <span th:case="*"
-              th:text="${challenge.activity.location}">Место</span>
-    </span>
-
+                        📍
+                        <span th:switch="${challenge.activity.location}">
+                            <span th:case="'home'">Дома</span>
+                            <span th:case="'outside'">На улице</span>
+                            <span th:case="'friends'">С друзьями</span>
+                            <span th:case="'anywhere'">Где угодно</span>
+                            <span th:case="*"
+                                  th:text="${challenge.activity.location}">Место</span>
+                        </span>
+                    </span>
 
                 </div>
 
@@ -461,6 +578,125 @@
 </main>
 
 
+<!-- МОДАЛЬНОЕ ОКНО «ДРУЗЬЯ» -->
+<div class="friends-modal-backdrop"
+     id="friendsModal"
+     hidden
+     onclick="handleFriendsBackdropClick(event)">
+
+    <div class="friends-modal"
+         role="dialog"
+         aria-modal="true"
+         aria-labelledby="friendsModalTitle">
+
+        <div class="friends-modal-header">
+            <h2 id="friendsModalTitle">👥 Друзья</h2>
+            <button type="button"
+                    class="close-modal-btn"
+                    onclick="closeFriendsModal()"
+                    aria-label="Закрыть">
+                ×
+            </button>
+        </div>
+
+        <div class="friend-modal-toast"
+             id="friendModalToast"
+             role="status"
+             th:if="${friendToast != null and !#strings.isEmpty(friendToast)}"
+             th:text="${friendToast}">
+            Заявка в друзья отправлена! Жди подтверждения.
+        </div>
+
+        <form class="add-friend-by-link-box"
+              id="addFriendByLinkForm"
+              th:action="@{/friends/invite/join}"
+              method="post"
+              onsubmit="handleAddFriendByLink(event)">
+            <input type="hidden"
+                   th:name="${_csrf.parameterName}"
+                   th:value="${_csrf.token}">
+
+            <label for="friendInviteInput" class="add-friend-label">
+                Добавить друга по ссылке или коду
+            </label>
+
+            <div class="add-friend-row">
+                <input type="text"
+                       id="friendInviteInput"
+                       name="invite"
+                       placeholder="Например, /invite/abc123 или код"
+                       required>
+                <button type="submit" id="addFriendSubmitBtn">
+                    Добавить
+                </button>
+            </div>
+        </form>
+
+        <div class="invite-link-box" id="inviteLinkBox">
+            <input type="text"
+                   id="friendInviteLink"
+                   readonly
+                   placeholder="Нажми «Создать ссылку» для приглашения"
+                   th:value="${friendInviteUrl != null ? friendInviteUrl : ''}">
+
+            <button type="button"
+                    id="generateInviteBtn"
+                    th:if="${friendInviteUrl == null or #strings.isEmpty(friendInviteUrl)}"
+                    onclick="createOrCopyInviteLink()">
+                Создать ссылку
+            </button>
+
+            <button type="button"
+                    id="copyInviteBtn"
+                    onclick="copyFriendInviteLink()">
+                Копировать
+            </button>
+        </div>
+
+        <div class="friends-list">
+            <div class="friend-row"
+                 th:if="${friends != null}"
+                 th:each="friend : ${friends}">
+                <div>
+                    <strong th:text="${friend.displayName}">Имя друга</strong>
+                    <small th:if="${friend.statusText != null}"
+                           th:text="${friend.statusText}">
+                        Выполнил челлендж сегодня
+                    </small>
+                </div>
+
+                <div class="friend-actions">
+                    <a class="friend-challenge-btn"
+                       th:if="${challenge != null}"
+                       th:href="@{/(challengeActivity=${challenge.activity.id},challenger=${user.displayName != null and !user.displayName.isBlank() ? user.displayName : user.username})} + '#activity-' + ${challenge.activity.id}">
+                        Бросить вызов
+                    </a>
+
+                    <form th:action="@{/friends/{id}/remove(id=${friend.id})}"
+                          method="post"
+                          class="friend-remove-form">
+                        <input type="hidden"
+                               th:if="${_csrf != null}"
+                               th:name="${_csrf.parameterName}"
+                               th:value="${_csrf.token}">
+                        <button type="submit"
+                                class="friend-remove-btn"
+                                onclick="return confirm('Удалить друга из списка?');">
+                            Удалить
+                        </button>
+                    </form>
+                </div>
+            </div>
+
+            <p class="friends-empty"
+               th:if="${friends == null or #lists.isEmpty(friends)}">
+                Пока никого нет — отправь инвайт-ссылку другу.
+            </p>
+        </div>
+    </div>
+</div>
+
+
 <script>
     function toggleNameEdit() {
         const name = document.getElementById('profileName');
@@ -486,9 +722,171 @@
             }
         }
     }
+
+    const bellBtn = document.getElementById('notificationsToggle');
+    const popover = document.getElementById('notificationsPopover');
+
+    bellBtn?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const nextHidden = !popover.hidden;
+        popover.hidden = nextHidden;
+        bellBtn.setAttribute('aria-expanded', String(!nextHidden));
+    });
+
+    document.addEventListener('click', (e) => {
+        if (popover && !popover.hidden && !e.target.closest('.notifications-wrapper')) {
+            popover.hidden = true;
+            bellBtn?.setAttribute('aria-expanded', 'false');
+        }
+    });
+
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+            if (popover && !popover.hidden) {
+                popover.hidden = true;
+                bellBtn?.setAttribute('aria-expanded', 'false');
+            }
+            closeFriendsModal();
+        }
+    });
+
+    function openFriendsModal() {
+        const modal = document.getElementById('friendsModal');
+        if (modal) modal.hidden = false;
+    }
+
+    function closeFriendsModal() {
+        const modal = document.getElementById('friendsModal');
+        if (modal) modal.hidden = true;
+    }
+
+    function handleFriendsBackdropClick(e) {
+        if (e.target.id === 'friendsModal') {
+            closeFriendsModal();
+        }
+    }
+
+    async function copyFriendInviteLink() {
+        const input = document.getElementById('friendInviteLink');
+        const btn = document.getElementById('copyInviteBtn');
+        if (!input) return;
+
+        const raw = input.value.trim();
+        if (!raw) return;
+
+        const fullUrl = raw.startsWith('http')
+            ? raw
+            : `${window.location.origin}${raw.startsWith('/') ? '' : '/'}${raw}`;
+        input.value = fullUrl;
+
+        try {
+            await navigator.clipboard.writeText(fullUrl);
+        } catch (_) {
+            input.select();
+            document.execCommand('copy');
+        }
+
+        if (btn) {
+            const prev = btn.textContent;
+            btn.textContent = 'Скопировано!';
+            setTimeout(() => {
+                btn.textContent = prev;
+            }, 1500);
+        }
+    }
+
+    async function createOrCopyInviteLink() {
+        const input = document.getElementById('friendInviteLink');
+        const genBtn = document.getElementById('generateInviteBtn');
+        const csrfToken = document.querySelector('input[name="_csrf"]')?.value;
+
+        let inviteUrl = input?.value?.trim() || '';
+
+        if (!inviteUrl) {
+            try {
+                const res = await fetch('/friends/invite', {
+                    method: 'POST',
+                    headers: csrfToken ? { 'X-CSRF-TOKEN': csrfToken } : {}
+                });
+                if (res.ok) {
+                    const data = await res.json();
+                    inviteUrl = data.inviteUrl || data.url || '';
+                }
+            } catch (_) {
+                // Fallback ниже, если бэкенд-эндпоинт ещё не подключён
+            }
+
+            if (!inviteUrl) {
+                const code = Math.random().toString(36).slice(2, 10);
+                inviteUrl = `${window.location.origin}/invite/${code}`;
+            }
+
+            if (input) input.value = inviteUrl;
+        }
+
+        await copyFriendInviteLink();
+        if (genBtn) genBtn.hidden = true;
+    }
+
+    function showFriendsModalToast(message, isError = false) {
+        const modalBody = document.querySelector('#friendsModal .friends-modal');
+        const header = document.querySelector('#friendsModal .friends-modal-header');
+        if (!modalBody || !header) return;
+
+        let toast = document.getElementById('friendModalToast');
+        if (!toast) {
+            toast = document.createElement('div');
+            toast.id = 'friendModalToast';
+            toast.className = 'friend-modal-toast';
+            toast.setAttribute('role', 'status');
+            header.insertAdjacentElement('afterend', toast);
+        }
+
+        toast.classList.toggle('is-error', Boolean(isError));
+        toast.textContent = message;
+        toast.hidden = false;
+    }
+
+    function extractInviteCode(rawValue) {
+        const trimmed = (rawValue || '').trim();
+        if (!trimmed) return '';
+
+        try {
+            const url = new URL(trimmed, window.location.origin);
+            const parts = url.pathname.split('/').filter(Boolean);
+            const inviteIdx = parts.indexOf('invite');
+            if (inviteIdx !== -1 && parts[inviteIdx + 1]) {
+                return parts[inviteIdx + 1];
+            }
+        } catch (_) {
+            // Если не URL, обрабатываем как код ниже
+        }
+
+        return trimmed.replace(/^\/?invite\//i, '').split(/[?#]/)[0];
+    }
+
+    function handleAddFriendByLink(event) {
+        const input = document.getElementById('friendInviteInput');
+        const code = extractInviteCode(input?.value);
+
+        if (!code) {
+            event.preventDefault();
+            showFriendsModalToast('Вставь корректную ссылку или код приглашения.', true);
+            return;
+        }
+
+        event.preventDefault();
+        window.location.href = `${window.location.origin}/invite/${encodeURIComponent(code)}`;
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+        if (document.getElementById('friendModalToast')) {
+            openFriendsModal();
+        }
+    });
 </script>
 
-    <div th:replace="~{fragments/achievement-notification :: notification}"></div>
+<div th:replace="~{fragments/achievement-notification :: notification}"></div>
 
 </body>
 </html>
