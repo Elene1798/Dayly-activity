@@ -8,11 +8,13 @@ import com.example.dailyactivity.service.AchievementService;
 import com.example.dailyactivity.service.ChallengeService;
 import com.example.dailyactivity.service.FriendService;
 import com.example.dailyactivity.service.MiniGameService;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
+
 
 import java.time.DayOfWeek;
 import java.time.LocalDate;
@@ -22,6 +24,7 @@ import java.time.format.TextStyle;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 @Controller
 public class SectionController {
@@ -33,6 +36,8 @@ public class SectionController {
     private final AchievementService achievementService;
     private final MiniGameService miniGameService;
     private final FriendService friendService;
+
+    private final ObjectMapper objectMapper = new ObjectMapper();
 
     public SectionController(
             UserRepository userRepository,
@@ -117,13 +122,19 @@ public class SectionController {
 
         List<ChallengeInviteView> challengeInvites = friendService.getUnreadChallengeInvites(user.getUsername());
 
+        List<FriendService.GameChallengeInviteView> gameChallengeInvites =
+                friendService.getUnreadGameChallengeInvites(user.getUsername());
+
         model.addAttribute("friendInviteUrl", friendInviteUrl);
         model.addAttribute("friends", friends);
         model.addAttribute("friendsCount", friends.size());
         model.addAttribute("friendRequests", friendRequests);
         model.addAttribute("challengeInvites", challengeInvites);
-        model.addAttribute("unreadNotificationsCount", friendRequests.size() + challengeInvites.size());
-
+        model.addAttribute("gameChallengeInvites", gameChallengeInvites);
+        model.addAttribute(
+                "unreadNotificationsCount",
+                friendRequests.size() + challengeInvites.size() + gameChallengeInvites.size()
+        );
         return "section";
     }
 
@@ -195,7 +206,7 @@ public class SectionController {
     }
 
     @GetMapping("/mini-games")
-    public String miniGames(Model model) {
+    public String miniGames(Model model, Authentication authentication) {
         List<MiniGame> miniGames =
                 miniGameService.findActiveStandaloneGames();
 
@@ -212,10 +223,32 @@ public class SectionController {
                 .map(g -> String.valueOf(g.getId()))
                 .collect(java.util.stream.Collectors.joining(","));
 
+        List<Map<String, Object>> friendDtos = List.of();
+        if (authentication != null
+                && authentication.isAuthenticated()
+                && !(authentication instanceof AnonymousAuthenticationToken)) {
+            friendDtos = friendService.getFriends(authentication.getName()).stream()
+                    .map(u -> Map.<String, Object>of(
+                            "id", u.getId(),
+                            "username", u.getUsername(),
+                            "displayName", (u.getDisplayName() != null && !u.getDisplayName().isBlank())
+                                    ? u.getDisplayName()
+                                    : u.getUsername()
+                    ))
+                    .toList();
+        }
+
+        String friendsJson = "[]";
+        try {
+            friendsJson = objectMapper.writeValueAsString(friendDtos).replace("<", "\\u003c");
+        } catch (Exception ignored) {
+            friendsJson = "[]";
+        }
+
         model.addAttribute("miniGames", miniGames);
         model.addAttribute("wordGameIds", wordGameIds);
         model.addAttribute("memoryGameIds", memoryGameIds);
-
+        model.addAttribute("friendsJson", friendsJson);
         return "mini-games";
     }
 

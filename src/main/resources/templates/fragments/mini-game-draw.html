@@ -108,6 +108,28 @@
                             <path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"></path>
                         </svg>
                     </button>
+
+                    <div class="share-wrapper draw-share-wrapper"
+                         data-draw-share-wrapper
+                         th:attr="data-game-id=${miniGame.id},data-game-title=${miniGame.title}">
+                        <button type="button"
+                                class="share-arrow-btn draw-share-btn"
+                                data-draw-share-toggle
+                                title="Поделиться комнатой с другом"
+                                aria-label="Поделиться комнатой с другом"
+                                aria-expanded="false"
+                                hidden>
+                            ↗
+                        </button>
+
+                        <div class="share-popover draw-share-popover"
+                             data-draw-share-popover
+                             hidden>
+                            <div class="share-popover-title">Вызов другу в комнату</div>
+                            <div class="share-friends-list" data-draw-friends-list></div>
+                            <div class="share-feedback" data-draw-share-feedback hidden></div>
+                        </div>
+                    </div>
                 </div>
                 <span class="spy-copy-feedback" data-draw-copy-feedback aria-live="polite"></span>
             </div>

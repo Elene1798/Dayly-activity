@@ -42,7 +42,18 @@ public class GlobalNotificationsAdvice {
                 })
                 .toList();
 
-        int unreadCount = challengeInvites.size() + friendRequests.size();
+
+        List<FriendService.GameChallengeInviteView> gameChallengeInvites =
+                friendService.getUnreadGameChallengeInvites(username);
+
+        int unreadCount = challengeInvites.size()
+                + friendRequests.size()
+                + gameChallengeInvites.size();
+
+        model.addAttribute("challengeInvites", challengeInvites);
+        model.addAttribute("friendRequests", friendRequests);
+        model.addAttribute("gameChallengeInvites", gameChallengeInvites);
+        model.addAttribute("unreadNotificationsCount", unreadCount);
 
         model.addAttribute("challengeInvites", challengeInvites);
         model.addAttribute("friendRequests", friendRequests);

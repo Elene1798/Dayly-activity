@@ -72,18 +72,46 @@
 
                 <div class="notifications-popover-header">
                     <strong>Уведомления</strong>
-                    <button type="button"
-                            class="notifications-mark-read-btn"
-                            id="markAllReadBtn"
-                            th:if="${unreadNotificationsCount != null and unreadNotificationsCount > 0}">
-                        Прочитано
-                    </button>
+
                 </div>
 
                 <!-- Вызовы от друзей -->
                 <div class="notifications-section">
                     <div class="notifications-section-title">Вызовы от друзей</div>
 
+                    <!-- Вызовы в мини-игры -->
+                    <div class="notification-item"
+                         th:if="${gameChallengeInvites != null}"
+                         th:each="invite : ${gameChallengeInvites}">
+                        <div class="notification-item-text">
+                            <strong th:text="${invite.fromName}">Аня</strong>
+                            <span>зовёт в комнату <code th:text="${invite.roomCode}">ROOM1</code></span>
+                            <span th:if="${invite.gameTitle != null and !#strings.isEmpty(invite.gameTitle)}">
+                                («<span th:text="${invite.gameTitle}">Рисуй и угадывай</span>»)
+                            </span>
+                        </div>
+                        <div class="notification-actions">
+                            <a class="accept-challenge-btn"
+                               th:href="@{/friends/game-challenges/{id}/accept(id=${invite.id})}">
+                                Принять
+                            </a>
+
+                            <form th:action="@{/friends/game-challenges/{id}/decline(id=${invite.id})}"
+                                  method="post">
+                                <input type="hidden"
+                                       th:if="${_csrf != null}"
+                                       th:name="${_csrf.parameterName}"
+                                       th:value="${_csrf.token}">
+                                <button type="button"
+                                        class="mini-decline-btn js-decline-game-challenge"
+                                        th:attr="data-invite-id=${invite.id}">
+                                    Отклонить
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+
+                    <!-- Вызовы в занятия -->
                     <div class="notification-item"
                          th:if="${challengeInvites != null}"
                          th:each="invite : ${challengeInvites}">
@@ -102,13 +130,17 @@
                                        th:if="${_csrf != null}"
                                        th:name="${_csrf.parameterName}"
                                        th:value="${_csrf.token}">
-                                <button type="submit" class="mini-decline-btn">Отклонить</button>
+                                <button type="button"
+                                        class="mini-decline-btn js-decline-challenge"
+                                        th:attr="data-invite-id=${invite.id}">
+                                    Отклонить
+                                </button>
                             </form>
                         </div>
                     </div>
 
                     <p class="notifications-empty"
-                       th:if="${challengeInvites == null or #lists.isEmpty(challengeInvites)}">
+                       th:if="${(challengeInvites == null or #lists.isEmpty(challengeInvites)) and (gameChallengeInvites == null or #lists.isEmpty(gameChallengeInvites))}">
                         Новых вызовов пока нет
                     </p>
                 </div>
@@ -140,11 +172,12 @@
                                 <input type="hidden"
                                        th:name="${_csrf.parameterName}"
                                        th:value="${_csrf.token}">
-                                <button type="submit"
-                                        class="mini-decline-btn"
+                                <button type="button"
+                                        class="mini-decline-btn js-decline-friend-request"
+                                        th:attr="data-request-id=${req.id}"
                                         title="Отклонить"
                                         aria-label="Отклонить">
-                                    ✕
+                                    Отклонить
                                 </button>
                             </form>
                         </div>
@@ -882,6 +915,65 @@
     document.addEventListener('DOMContentLoaded', () => {
         if (document.getElementById('friendModalToast')) {
             openFriendsModal();
+        }
+    });
+
+    document.addEventListener('click', async (e) => {
+        const btn = e.target.closest(
+            '.js-decline-game-challenge, .js-decline-challenge, .js-decline-friend-request'
+        );
+        if (!btn || btn.dataset.busy === 'true') return;
+
+        let url = null;
+        if (btn.classList.contains('js-decline-game-challenge') && btn.dataset.inviteId) {
+            url = `/friends/game-challenges/${encodeURIComponent(btn.dataset.inviteId)}/decline`;
+        } else if (btn.classList.contains('js-decline-challenge') && btn.dataset.inviteId) {
+            url = `/friends/challenges/${encodeURIComponent(btn.dataset.inviteId)}/decline`;
+        } else if (btn.classList.contains('js-decline-friend-request') && btn.dataset.requestId) {
+            url = `/friends/requests/${encodeURIComponent(btn.dataset.requestId)}/decline`;
+        }
+        if (!url) return;
+
+        const csrfToken = document.querySelector('input[name="_csrf"]')?.value;
+        const csrfHeader = document.querySelector('meta[name="_csrf_header"]')?.content || 'X-CSRF-TOKEN';
+
+        btn.dataset.busy = 'true';
+        btn.disabled = true;
+
+        try {
+            const res = await fetch(url, {
+                method: 'POST',
+                headers: csrfToken ? { [csrfHeader]: csrfToken } : {}
+            });
+
+            if (!res.ok) {
+                btn.disabled = false;
+                btn.dataset.busy = 'false';
+                return;
+            }
+
+            const item = btn.closest('.notification-item');
+            const section = btn.closest('.notifications-section');
+            item?.remove();
+
+            const badge = document.querySelector('.notification-badge');
+            if (badge) {
+                const nextCount = Math.max(0, (parseInt(badge.textContent, 10) || 1) - 1);
+                if (nextCount === 0) {
+                    badge.remove();
+                    document.getElementById('markAllReadBtn')?.remove();
+                } else {
+                    badge.textContent = String(nextCount);
+                }
+            }
+
+            if (section && section.querySelectorAll('.notification-item').length === 0) {
+                const empty = section.querySelector('.notifications-empty');
+                if (empty) empty.hidden = false;
+            }
+        } catch (_) {
+            btn.disabled = false;
+            btn.dataset.busy = 'false';
         }
     });
 </script>

@@ -7,6 +7,8 @@ import com.example.dailyactivity.repository.FriendshipRepository;
 import com.example.dailyactivity.repository.UserRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import com.example.dailyactivity.model.GameChallengeInvite;
+import com.example.dailyactivity.repository.GameChallengeInviteRepository;
 
 import java.security.SecureRandom;
 import java.util.List;
@@ -23,15 +25,18 @@ public class FriendService {
     private final FriendshipRepository friendshipRepository;
     private final SecureRandom secureRandom = new SecureRandom();
     private final ChallengeInviteRepository challengeInviteRepository;
+    private final GameChallengeInviteRepository gameChallengeInviteRepository;
 
     public FriendService(UserRepository userRepository,
                          FriendInviteRepository friendInviteRepository,
                          FriendshipRepository friendshipRepository,
-                         ChallengeInviteRepository challengeInviteRepository) {
+                         ChallengeInviteRepository challengeInviteRepository,
+                         GameChallengeInviteRepository gameChallengeInviteRepository) {
         this.userRepository = userRepository;
         this.friendInviteRepository = friendInviteRepository;
         this.friendshipRepository = friendshipRepository;
         this.challengeInviteRepository = challengeInviteRepository;
+        this.gameChallengeInviteRepository = gameChallengeInviteRepository;
     }
 
     public record InviteResult(boolean ok, String message) {
@@ -154,6 +159,7 @@ public class FriendService {
         }
         throw new IllegalStateException("Не удалось сгенерировать уникальный инвайт-код");
     }
+
     @Transactional
     public void sendChallengeInvite(String fromUsername, Long toUserId, Long activityId, String activityTitle) {
         User fromUser = getUserByUsername(fromUsername);
@@ -229,5 +235,101 @@ public class FriendService {
                 .ifPresent(friendshipRepository::delete);
     }
 
+    @Transactional
+    public void sendGameChallengeInvite(String fromUsername,
+                                        Long toUserId,
+                                        Long gameId,
+                                        String gameType,
+                                        String roomCode,
+                                        String gameTitle) {
+        User fromUser = getUserByUsername(fromUsername);
+        User toUser = userRepository.findById(toUserId)
+                .orElseThrow(() -> new IllegalArgumentException("Друг не найден"));
 
+        boolean isFriend = getFriends(fromUsername).stream()
+                .anyMatch(friend -> friend.getId().equals(toUser.getId()));
+        if (!isFriend) {
+            throw new SecurityException("Отправлять вызов можно только друзьям");
+        }
+
+        if (gameId == null) {
+            throw new IllegalArgumentException("Не указан ID мини-игры");
+        }
+
+        String normalizedRoom = roomCode == null ? "" : roomCode.trim().toUpperCase();
+        if (normalizedRoom.isBlank()) {
+            throw new IllegalArgumentException("Код комнаты не указан");
+        }
+
+        GameChallengeInvite invite = new GameChallengeInvite(
+                fromUser,
+                toUser,
+                gameId,
+                gameType,
+                normalizedRoom,
+                gameTitle
+        );
+        gameChallengeInviteRepository.save(invite);
+    }
+
+    @Transactional
+    public GameChallengeInvite consumeGameChallengeInvite(Long inviteId, String currentUsername) {
+        User currentUser = getUserByUsername(currentUsername);
+        GameChallengeInvite invite = gameChallengeInviteRepository.findById(inviteId)
+                .orElseThrow(() -> new IllegalArgumentException("Вызов в комнату не найден"));
+
+        if (!invite.getToUser().getId().equals(currentUser.getId())) {
+            throw new SecurityException("Нельзя открыть чужой вызов");
+        }
+
+        invite.setReadFlag(true);
+        return gameChallengeInviteRepository.save(invite);
+    }
+
+    public record GameChallengeInviteView(
+            Long id,
+            String fromName,
+            Long gameId,
+            String gameType,
+            String roomCode,
+            String gameTitle
+    ) {
+    }
+
+    @Transactional(readOnly = true)
+    public List<GameChallengeInviteView> getUnreadGameChallengeInvites(String username) {
+        User user = getUserByUsername(username);
+        return gameChallengeInviteRepository
+                .findAllByToUserAndReadFlagFalseOrderByCreatedAtDesc(user)
+                .stream()
+                .map(inv -> {
+                    User sender = inv.getFromUser();
+                    String fromName = (sender.getDisplayName() != null && !sender.getDisplayName().isBlank())
+                            ? sender.getDisplayName()
+                            : sender.getUsername();
+                    return new GameChallengeInviteView(
+                            inv.getId(),
+                            fromName,
+                            inv.getGameId(),
+                            inv.getGameType(),
+                            inv.getRoomCode(),
+                            inv.getGameTitle()
+                    );
+                })
+                .toList();
+    }
+
+    @Transactional
+    public void declineGameChallengeInvite(Long inviteId, String currentUsername) {
+        User currentUser = getUserByUsername(currentUsername);
+        GameChallengeInvite invite = gameChallengeInviteRepository.findById(inviteId)
+                .orElseThrow(() -> new IllegalArgumentException("Вызов в комнату не найден"));
+
+        if (!invite.getToUser().getId().equals(currentUser.getId())) {
+            throw new SecurityException("Нельзя отклонить чужой вызов");
+        }
+
+        invite.setReadFlag(true);
+        gameChallengeInviteRepository.save(invite);
+    }
 }

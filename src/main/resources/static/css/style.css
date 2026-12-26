@@ -15401,3 +15401,33 @@ body.activity-page .swipe-card > .activity-session-panel {
     cursor: pointer;
 }
 
+.draw-room-code {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.draw-share-wrapper {
+    position: relative;
+    display: inline-flex;
+}
+
+.draw-share-popover {
+    position: absolute;
+    top: calc(100% + 8px);
+    right: 0;
+    z-index: 50;
+    min-width: 230px;
+    padding: 10px;
+    border-radius: 14px;
+    background: #ffffff;
+    border: 1px solid #e4dcf8;
+    box-shadow: 0 12px 28px rgba(47, 42, 69, 0.16);
+}
+
+.notifications-popover {
+    max-height: min(440px, calc(100vh - 96px));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+

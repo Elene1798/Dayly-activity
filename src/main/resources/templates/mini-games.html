@@ -372,7 +372,9 @@
             } else if (sudokuGame && typeof initializeSudokuGame === 'function') {
                 initializeSudokuGame(sudokuGame);
             } else if (drawGame && typeof initializeDrawGame === 'function') {
-                initializeDrawGame(drawGame);
+                const pendingRoom = card.dataset.pendingRoomCode || null;
+                delete card.dataset.pendingRoomCode;
+                initializeDrawGame(drawGame, { initialRoomCode: pendingRoom });
             } else if (spyGame && typeof initializeSpyGame === 'function') {
                 initializeSpyGame(spyGame);
             } else if (quizGame && typeof initializeQuizGame === 'function') {
@@ -451,11 +453,21 @@
 
     // === ВОССТАНОВЛЕНИЕ ОТКРЫТОЙ ИГРЫ ПОСЛЕ ОБНОВЛЕНИЯ ===
     document.addEventListener("DOMContentLoaded", function () {
-        const savedGameId = sessionStorage.getItem("openGameId");
-        if (!savedGameId) return;
+        const params = new URLSearchParams(window.location.search);
+        const paramGameId = params.get("gameId");
+        const paramRoom = params.get("room")?.trim().toUpperCase();
 
-        const card = document.querySelector(`.mini-game-card[data-mini-game-id="${savedGameId}"]`);
+        const targetGameId = paramGameId || sessionStorage.getItem("openGameId");
+        if (!targetGameId) return;
+
+        const card = document.querySelector(`.mini-game-card[data-mini-game-id="${targetGameId}"]`);
         if (!card) return;
+
+        if (paramRoom) {
+            card.dataset.pendingRoomCode = paramRoom;
+            sessionStorage.setItem("openGameId", targetGameId);
+            window.history.replaceState({}, "", `${window.location.pathname}?gameId=${encodeURIComponent(targetGameId)}`);
+        }
 
         const toggleButton = card.querySelector(".mini-game-toggle");
         if (toggleButton) {
@@ -476,6 +488,8 @@
 <script th:src="@{/js/games/mini-game-spy.js}"></script>
 <script th:src="@{/js/games/mini-game-quiz.js}"></script>
 <script src="/js/unload-guard.js"></script>
+<script id="friends-data" type="application/json"
+        th:utext="${friendsJson != null ? friendsJson : '[]'}">[]</script>
 
 
 <div th:replace="~{fragments/achievement-notification :: notification}"></div>

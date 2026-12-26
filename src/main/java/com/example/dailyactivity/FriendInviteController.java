@@ -1,10 +1,13 @@
 package com.example.dailyactivity;
 
 import com.example.dailyactivity.model.Activity;
+import com.example.dailyactivity.model.GameChallengeInvite;
 import com.example.dailyactivity.service.ActivityService;
 import com.example.dailyactivity.service.FriendService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
@@ -76,17 +79,6 @@ public class FriendInviteController {
         return "redirect:/section";
     }
 
-    @PostMapping("/friends/requests/{id}/decline")
-    public String declineRequest(@PathVariable Long id,
-                                 Principal principal,
-                                 @RequestHeader(value = "Referer", required = false) String referer) {
-        if (principal == null) {
-            return "redirect:/login";
-        }
-        friendService.declineRequest(id, principal.getName());
-        return redirectBack(referer);
-    }
-
     private String redirectBack(String referer) {
         if (referer != null) {
             try {
@@ -133,17 +125,6 @@ public class FriendInviteController {
                 + "#activity-" + activityId;
     }
 
-    @PostMapping("/friends/challenges/{id}/decline")
-    public String declineChallenge(@PathVariable Long id,
-                                   Principal principal,
-                                   @RequestHeader(value = "Referer", required = false) String referer) {
-        if (principal == null) {
-            return "redirect:/login";
-        }
-        friendService.declineChallengeInvite(id, principal.getName());
-        return redirectBack(referer);
-    }
-
     @PostMapping("/friends/{friendId}/remove")
     public String removeFriend(@PathVariable Long friendId,
                                Principal principal,
@@ -154,6 +135,81 @@ public class FriendInviteController {
         friendService.removeFriend(friendId, principal.getName());
         ra.addFlashAttribute("friendToast", "Друг удалён из списка.");
         return "redirect:/section";
+    }
+
+    @PostMapping("/friends/game-challenges/send")
+    @ResponseBody
+    public Map<String, Object> sendGameChallenge(@RequestParam Long friendId,
+                                                 @RequestParam Long gameId,
+                                                 @RequestParam String gameType,
+                                                 @RequestParam String roomCode,
+                                                 @RequestParam String gameTitle,
+                                                 Principal principal) {
+        if (principal == null) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.UNAUTHORIZED
+            );
+        }
+        friendService.sendGameChallengeInvite(
+                principal.getName(), friendId, gameId, gameType, roomCode.trim().toUpperCase(), gameTitle
+        );
+        return Map.of("ok", true, "message", "Вызов в комнату отправлен!");
+    }
+
+    @GetMapping("/friends/game-challenges/{id}/open")
+    public String openGameChallenge(@PathVariable Long id, Principal principal) {
+        if (principal == null) {
+            return "redirect:/login";
+        }
+        GameChallengeInvite invite = friendService.consumeGameChallengeInvite(id, principal.getName());
+        String encodedRoom = java.net.URLEncoder.encode(
+                invite.getRoomCode(), java.nio.charset.StandardCharsets.UTF_8
+        );
+        return "redirect:/mini-games?gameId=" + invite.getGameId() + "&room=" + encodedRoom;
+    }
+
+    @GetMapping("/friends/game-challenges/{id}/accept")
+    public String acceptGameChallenge(
+            @PathVariable Long id,
+            Authentication authentication
+    ) {
+        GameChallengeInvite invite =
+                friendService.consumeGameChallengeInvite(id, authentication.getName());
+
+        String room = invite.getRoomCode();
+        Long gameId = invite.getGameId();
+
+        return "redirect:/mini-games?gameId=" + gameId + "&room=" + room;
+    }
+
+    @PostMapping("/friends/game-challenges/{id}/decline")
+    @ResponseBody
+    public ResponseEntity<Void> declineGameChallenge(
+            @PathVariable Long id,
+            Authentication authentication
+    ) {
+        friendService.declineGameChallengeInvite(id, authentication.getName());
+        return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/friends/challenges/{id}/decline")
+    @ResponseBody
+    public ResponseEntity<Void> declineChallengeInvite(
+            @PathVariable Long id,
+            Authentication authentication
+    ) {
+        friendService.declineChallengeInvite(id, authentication.getName());
+        return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/friends/requests/{id}/decline")
+    @ResponseBody
+    public ResponseEntity<Void> declineFriendRequest(
+            @PathVariable Long id,
+            Authentication authentication
+    ) {
+        friendService.declineRequest(id, authentication.getName());
+        return ResponseEntity.noContent().build();
     }
 
 }

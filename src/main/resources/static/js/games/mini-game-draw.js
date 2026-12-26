@@ -1,4 +1,4 @@
-function initializeDrawGame(game) {
+function initializeDrawGame(game, options = {}) {
     if (!game || game.dataset.drawInitialized === 'true') return;
     game.dataset.drawInitialized = 'true';
 
@@ -47,6 +47,11 @@ function initializeDrawGame(game) {
     const copyButton = game.querySelector('[data-draw-copy]');
     const nextButton = game.querySelector('[data-draw-next]');
     const exitButton = game.querySelector('[data-draw-exit]');
+    const shareWrapper = game.querySelector('[data-draw-share-wrapper]');
+    const shareToggle = game.querySelector('[data-draw-share-toggle]');
+    const sharePopover = game.querySelector('[data-draw-share-popover]');
+    const friendsListEl = game.querySelector('[data-draw-friends-list]');
+    const shareFeedbackEl = game.querySelector('[data-draw-share-feedback]');
 
     if (!canvas || !lobby || !play || !status || !playStatus) {
         console.error(
@@ -490,6 +495,16 @@ function initializeDrawGame(game) {
         if (copyButton) {
             copyButton.hidden = !isRoomCreator;
         }
+
+        const inRoom = Boolean(roomId && myRole);
+
+        if (copyButton) {
+            copyButton.hidden = !inRoom;
+        }
+        if (shareToggle) {
+            shareToggle.hidden = !inRoom;
+        }
+
 
         updatePauseUI();
     }
@@ -1355,6 +1370,185 @@ function initializeDrawGame(game) {
             guessInput.value += button.dataset.drawEmoji;
             guessInput.focus();
         });
+    }
+
+    function getFriendsForShare() {
+        const el = document.getElementById('friends-data');
+        if (!el) return [];
+        try {
+            const parsed = JSON.parse(el.textContent || '[]');
+            return Array.isArray(parsed) ? parsed : [];
+        } catch (_) {
+            return [];
+        }
+    }
+
+    function showDrawShareFeedback(text) {
+        if (!shareFeedbackEl) return;
+        shareFeedbackEl.textContent = text;
+        shareFeedbackEl.hidden = false;
+        setTimeout(() => {
+            shareFeedbackEl.hidden = true;
+        }, 2200);
+    }
+
+    function getCsrfHeaders() {
+        const metaToken = document.querySelector('meta[name="_csrf"]')?.content;
+        const metaHeader = document.querySelector('meta[name="_csrf_header"]')?.content || 'X-CSRF-TOKEN';
+        const inputToken = game.querySelector('.draw-csrf-token')?.value;
+        const token = metaToken || inputToken;
+        return token ? { [metaHeader]: token } : {};
+    }
+
+    async function sendRoomChallengeToFriend(friend, btn) {
+        const code = roomId || roomCodeEl?.textContent?.trim();
+        if (!code || code === '—') {
+            showDrawShareFeedback('Сначала войдите в комнату.');
+            return;
+        }
+
+        const gameId = game.dataset.gameId || shareWrapper?.dataset.gameId || '';
+        const gameTitle = shareWrapper?.dataset.gameTitle || 'Рисуй и угадывай';
+
+        const body = new URLSearchParams({
+            friendId: String(friend.id),
+            gameId: String(gameId),
+            gameType: 'DRAW_AND_GUESS',
+            roomCode: String(code),
+            gameTitle: String(gameTitle)
+        });
+
+        btn.disabled = true;
+        try {
+            const res = await fetch('/friends/game-challenges/send', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/x-www-form-urlencoded',
+                    ...getCsrfHeaders()
+                },
+                body: body.toString()
+            });
+
+            showDrawShareFeedback(
+                res.ok ? 'Вызов отправлен!' : 'Не удалось отправить вызов.'
+            );
+        } catch (_) {
+            showDrawShareFeedback('Ошибка сети при отправке вызова.');
+        } finally {
+            btn.disabled = false;
+        }
+    }
+
+    function renderFriendsPopover() {
+        if (!friendsListEl) return;
+        const friends = getFriendsForShare();
+        friendsListEl.innerHTML = '';
+
+        if (friends.length === 0) {
+            const empty = document.createElement('p');
+            empty.className = 'share-empty';
+            empty.textContent = 'Список друзей пока пуст.';
+            friendsListEl.appendChild(empty);
+            return;
+        }
+
+        friends.forEach((friend) => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'share-friend-btn';
+
+            const nameSpan = document.createElement('span');
+            nameSpan.textContent = friend.displayName || friend.name || friend.username || 'Друг';
+
+            const tag = document.createElement('small');
+            tag.textContent = 'Вызов';
+
+            btn.appendChild(nameSpan);
+            btn.appendChild(tag);
+            btn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                sendRoomChallengeToFriend(friend, btn);
+            });
+
+            friendsListEl.appendChild(btn);
+        });
+    }
+
+    function joinRoomByCode(rawCode) {
+        const code = (rawCode || '').trim().toUpperCase();
+        if (!code) {
+            status.textContent = 'Введи код комнаты';
+            return;
+        }
+        if (connecting || roomId) return;
+
+        status.textContent = 'Подключаемся к комнате...';
+
+        connect(function () {
+            if (roomSubscription) {
+                roomSubscription.unsubscribe();
+                roomSubscription = null;
+            }
+
+            subscribedRoomId = code;
+            roomSubscription = stompClient.subscribe(
+                '/topic/draw/' + code,
+                function (msg) {
+                    try {
+                        handleRoomMessage(JSON.parse(msg.body));
+                    } catch (error) {
+                        console.error('Ошибка сообщения комнаты:', error);
+                    }
+                }
+            );
+
+            stompClient.send(
+                '/app/draw/' + code + '/join',
+                {},
+                JSON.stringify({})
+            );
+        });
+    }
+
+    if (shareToggle && sharePopover) {
+        shareToggle.addEventListener('click', function (e) {
+            e.stopPropagation();
+            const nextHidden = !sharePopover.hidden;
+            if (!nextHidden) {
+                renderFriendsPopover();
+            }
+            sharePopover.hidden = nextHidden;
+            shareToggle.setAttribute('aria-expanded', String(!nextHidden));
+        });
+
+        document.addEventListener('click', function (e) {
+            if (!sharePopover.hidden && !e.target.closest('[data-draw-share-wrapper]')) {
+                sharePopover.hidden = true;
+                shareToggle.setAttribute('aria-expanded', 'false');
+            }
+        });
+    }
+
+    if (joinButton) {
+        joinButton.addEventListener('click', function () {
+            joinRoomByCode(codeInput ? codeInput.value : '');
+        });
+    }
+
+    if (options && options.initialRoomCode) {
+        if (codeInput) codeInput.value = options.initialRoomCode;
+        joinRoomByCode(options.initialRoomCode);
+    }
+
+    const initialRoomCode = options && options.initialRoomCode
+        ? String(options.initialRoomCode).trim().toUpperCase()
+        : '';
+
+    if (initialRoomCode) {
+        if (codeInput) {
+            codeInput.value = initialRoomCode;
+        }
+        joinRoomByCode(initialRoomCode);
     }
 
     // Начальное состояние кнопок.
