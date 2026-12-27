@@ -31,20 +31,36 @@ public class GlobalNotificationsAdvice {
         }
 
         String username = authentication.getName();
-        List<ChallengeInviteView> challengeInvites = friendService.getUnreadChallengeInvites(username);
-        List<FriendRequestView> friendRequests = friendService.getIncomingRequests(username).stream()
-                .map(f -> {
-                    User requester = f.getRequester(); // проверь точное имя геттера в Friendship (например, getUser() или getFromUser())
-                    String fromName = (requester.getDisplayName() != null && !requester.getDisplayName().isBlank())
-                            ? requester.getDisplayName()
-                            : requester.getUsername();
-                    return new FriendRequestView(f.getId(), fromName);
-                })
-                .toList();
 
+        List<ChallengeInviteView> challengeInvites;
+        List<FriendRequestView> friendRequests;
+        List<FriendService.GameChallengeInviteView> gameChallengeInvites;
 
-        List<FriendService.GameChallengeInviteView> gameChallengeInvites =
-                friendService.getUnreadGameChallengeInvites(username);
+        try {
+            challengeInvites = friendService.getUnreadChallengeInvites(username);
+        } catch (Exception e) {
+            challengeInvites = List.of();
+        }
+
+        try {
+            friendRequests = friendService.getIncomingRequests(username).stream()
+                    .map(f -> {
+                        User requester = f.getRequester();
+                        String fromName = (requester.getDisplayName() != null && !requester.getDisplayName().isBlank())
+                                ? requester.getDisplayName()
+                                : requester.getUsername();
+                        return new FriendRequestView(f.getId(), fromName);
+                    })
+                    .toList();
+        } catch (Exception e) {
+            friendRequests = List.of();
+        }
+
+        try {
+            gameChallengeInvites = friendService.getUnreadGameChallengeInvites(username);
+        } catch (Exception e) {
+            gameChallengeInvites = List.of();
+        }
 
         int unreadCount = challengeInvites.size()
                 + friendRequests.size()
@@ -53,10 +69,6 @@ public class GlobalNotificationsAdvice {
         model.addAttribute("challengeInvites", challengeInvites);
         model.addAttribute("friendRequests", friendRequests);
         model.addAttribute("gameChallengeInvites", gameChallengeInvites);
-        model.addAttribute("unreadNotificationsCount", unreadCount);
-
-        model.addAttribute("challengeInvites", challengeInvites);
-        model.addAttribute("friendRequests", friendRequests);
         model.addAttribute("unreadNotificationsCount", unreadCount);
     }
 }

@@ -14,6 +14,8 @@ function initializePuzzleGame(game) {
     const imageUrl = game.dataset.image;
     const miniGameId = game.closest('[data-mini-game-id]')?.dataset.miniGameId;
 
+
+
     let size = parseInt(game.dataset.size, 10) || 3;
 
     if (!board || !imageUrl) {

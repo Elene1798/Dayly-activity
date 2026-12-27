@@ -224,18 +224,26 @@ public class SectionController {
                 .collect(java.util.stream.Collectors.joining(","));
 
         List<Map<String, Object>> friendDtos = List.of();
+
         if (authentication != null
                 && authentication.isAuthenticated()
                 && !(authentication instanceof AnonymousAuthenticationToken)) {
-            friendDtos = friendService.getFriends(authentication.getName()).stream()
-                    .map(u -> Map.<String, Object>of(
-                            "id", u.getId(),
-                            "username", u.getUsername(),
-                            "displayName", (u.getDisplayName() != null && !u.getDisplayName().isBlank())
+            try {
+                friendDtos = friendService.getFriends(authentication.getName()).stream()
+                        .map(u -> {
+                            Map<String, Object> m = new java.util.LinkedHashMap<>();
+                            m.put("id", u.getId());
+                            m.put("username", u.getUsername());
+                            String display = (u.getDisplayName() != null && !u.getDisplayName().isBlank())
                                     ? u.getDisplayName()
-                                    : u.getUsername()
-                    ))
-                    .toList();
+                                    : u.getUsername();
+                            m.put("displayName", display != null ? display : "");
+                            return m;
+                        })
+                        .toList();
+            } catch (Exception e) {
+                friendDtos = List.of();
+            }
         }
 
         String friendsJson = "[]";

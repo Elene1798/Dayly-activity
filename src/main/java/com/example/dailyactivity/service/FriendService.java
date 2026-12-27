@@ -124,26 +124,38 @@ public class FriendService {
         friendshipRepository.save(friendship);
     }
 
+    /**
+     * Безопасный вариант для @ControllerAdvice: если пользователя нет в БД
+     * (например, in-memory админ), возвращаем пустой список.
+     */
     @Transactional(readOnly = true)
     public List<Friendship> getIncomingRequests(String username) {
-        User user = getUserByUsername(username);
-        return friendshipRepository.findAllByAddresseeAndStatusOrderByCreatedAtDesc(
-                user, FriendshipStatus.PENDING
-        );
+        return findUserByUsername(username)
+                .map(user -> friendshipRepository.findAllByAddresseeAndStatusOrderByCreatedAtDesc(
+                        user, FriendshipStatus.PENDING
+                ))
+                .orElse(List.of());
     }
 
     @Transactional(readOnly = true)
     public List<User> getFriends(String username) {
-        User user = getUserByUsername(username);
-        return friendshipRepository.findAllAccepted(user, FriendshipStatus.ACCEPTED)
-                .stream()
-                .map(f -> f.getRequester().getId().equals(user.getId()) ? f.getAddressee() : f.getRequester())
-                .toList();
+        return findUserByUsername(username)
+                .map(user -> friendshipRepository.findAllAccepted(user, FriendshipStatus.ACCEPTED)
+                        .stream()
+                        .map(f -> f.getRequester().getId().equals(user.getId())
+                                ? f.getAddressee()
+                                : f.getRequester())
+                        .toList())
+                .orElse(List.of());
     }
 
     private User getUserByUsername(String username) {
         return userRepository.findByUsername(username)
                 .orElseThrow(() -> new IllegalArgumentException("Пользователь не найден: " + username));
+    }
+
+    private Optional<User> findUserByUsername(String username) {
+        return userRepository.findByUsername(username);
     }
 
     private String generateUniqueCode() {
@@ -178,22 +190,24 @@ public class FriendService {
 
     @Transactional(readOnly = true)
     public List<ChallengeInviteView> getUnreadChallengeInvites(String username) {
-        User user = getUserByUsername(username);
-        return challengeInviteRepository.findAllByToUserAndReadFlagFalseOrderByCreatedAtDesc(user)
-                .stream()
-                .map(inv -> {
-                    User sender = inv.getFromUser();
-                    String fromName = (sender.getDisplayName() != null && !sender.getDisplayName().isBlank())
-                            ? sender.getDisplayName()
-                            : sender.getUsername();
-                    return new ChallengeInviteView(
-                            inv.getId(),
-                            fromName,
-                            inv.getActivityId(),
-                            inv.getActivityTitle()
-                    );
-                })
-                .toList();
+        return findUserByUsername(username)
+                .map(user -> challengeInviteRepository
+                        .findAllByToUserAndReadFlagFalseOrderByCreatedAtDesc(user)
+                        .stream()
+                        .map(inv -> {
+                            User sender = inv.getFromUser();
+                            String fromName = (sender.getDisplayName() != null && !sender.getDisplayName().isBlank())
+                                    ? sender.getDisplayName()
+                                    : sender.getUsername();
+                            return new ChallengeInviteView(
+                                    inv.getId(),
+                                    fromName,
+                                    inv.getActivityId(),
+                                    inv.getActivityTitle()
+                            );
+                        })
+                        .toList())
+                .orElse(List.of());
     }
 
     @Transactional
@@ -298,25 +312,26 @@ public class FriendService {
 
     @Transactional(readOnly = true)
     public List<GameChallengeInviteView> getUnreadGameChallengeInvites(String username) {
-        User user = getUserByUsername(username);
-        return gameChallengeInviteRepository
-                .findAllByToUserAndReadFlagFalseOrderByCreatedAtDesc(user)
-                .stream()
-                .map(inv -> {
-                    User sender = inv.getFromUser();
-                    String fromName = (sender.getDisplayName() != null && !sender.getDisplayName().isBlank())
-                            ? sender.getDisplayName()
-                            : sender.getUsername();
-                    return new GameChallengeInviteView(
-                            inv.getId(),
-                            fromName,
-                            inv.getGameId(),
-                            inv.getGameType(),
-                            inv.getRoomCode(),
-                            inv.getGameTitle()
-                    );
-                })
-                .toList();
+        return findUserByUsername(username)
+                .map(user -> gameChallengeInviteRepository
+                        .findAllByToUserAndReadFlagFalseOrderByCreatedAtDesc(user)
+                        .stream()
+                        .map(inv -> {
+                            User sender = inv.getFromUser();
+                            String fromName = (sender.getDisplayName() != null && !sender.getDisplayName().isBlank())
+                                    ? sender.getDisplayName()
+                                    : sender.getUsername();
+                            return new GameChallengeInviteView(
+                                    inv.getId(),
+                                    fromName,
+                                    inv.getGameId(),
+                                    inv.getGameType(),
+                                    inv.getRoomCode(),
+                                    inv.getGameTitle()
+                            );
+                        })
+                        .toList())
+                .orElse(List.of());
     }
 
     @Transactional
